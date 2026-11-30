@@ -55,7 +55,10 @@ def hydro_site(p, site):
     Pm = np.array([eta * RHO_G * q * (H - head_loss(q, D, L, p["hyd.rough"])) / 1000 for q in Qm])
     hf_d = head_loss(Qd, D, L, p["hyd.rough"])
     Pr = eta * RHO_G * Qd * (H - hf_d) / 1000
-    capex = p["hyd.capex_kw"] * Pr + p["hyd.pipe_eur_m"] * L * D
+    if site == "village":
+        capex = p["hyd.capex_kw"] * Pr + p["hyd.pipe_eur_m"] * L * D
+    else:                      # micro-hydro benchmark, installed cost incl. penstock
+        capex = p["hyd.e_capex_kw"] * Pr
     month = np.repeat(np.arange(12), np.array([31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]) * 24)
     hourly = Pm[month]
     v = Qd / (math.pi * D ** 2 / 4)
@@ -337,7 +340,9 @@ def log_hydro(h, log, tag):
             note=f"H = {h['H']} m, eta = {h['eta']:.2f}")
     log.add(tag, f"{h['name']}: annual energy", "monthly flow x (1 - reserved), limited to Qd",
             h["E"], "kWh/yr", note=f"capacity factor {h['E'] / 8760 / max(h['Pr'], 1e-9) * 100:.0f} %")
-    log.add(tag, f"{h['name']}: capital cost", "C = c_kW x P + c_pipe x L x D", h["capex"], "EUR")
+    log.add(tag, f"{h['name']}: capital cost",
+            "C = c_kW x P + c_pipe x L x D" if h["site"] == "village" else "C = c_kW x P (installed micro-hydro)",
+            h["capex"], "EUR")
 
 
 def run_village_energy(p, S, prof, log, progress=None):
