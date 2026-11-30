@@ -7,7 +7,8 @@ into `~/.venvs/village-dg`), or run `python main.py` in an environment with nump
 - **Map**: real map of Autrans (Google map / terrain / satellite, OpenStreetMap, OpenTopoMap) or a
   schematic view. Overview shows source, village, ski resort, eco-district and the MV lines.
   The view list also has **Single line diagram**: the team CAD drawing VIL-E-SLD-20-20
-  (`data/single_line_diagram.pdf`) with zoom (wheel, +/-), drag to move, Fit and Open PDF.
+  (`data/single_line_diagram.pdf`) with zoom (pinch, wheel, Cmd + scroll, +/-), two-finger scroll or drag
+  to move, Fit and Open PDF. Pinch also zooms the real map (needs pyobjc on macOS, installed by the launcher).
   Replace the PDF to update it; the PNG next to it is re-rendered if PyMuPDF is installed,
   otherwise render it again at 300 dpi.
   Click a block: the map zooms in and shows where the substation, transformers, loads, plants,

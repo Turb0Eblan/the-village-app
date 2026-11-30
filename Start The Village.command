@@ -8,6 +8,6 @@ if [ ! -x "$VENV/bin/python" ]; then
   echo "Creating Python environment in $VENV ..."
   "$PY" -m venv "$VENV"
 fi
-"$VENV/bin/python" -c "import numpy, matplotlib, PIL, requests, tkintermapview" 2>/dev/null \
+"$VENV/bin/python" -c "import numpy, matplotlib, PIL, requests, tkintermapview, AppKit" 2>/dev/null \
   || "$VENV/bin/pip" install -q -r requirements.txt
 exec "$VENV/bin/python" main.py

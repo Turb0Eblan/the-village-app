@@ -27,6 +27,8 @@ class App:
         root.title("The Village - distribution network & distributed generation")
         root.geometry("1280x800")
         root.minsize(1000, 640)
+        from . import gestures
+        gestures.install(root)
         self.params = Params()
         self.setup = year_setup(DEFAULT_YEAR)
         self.settings = dict(auto_calc=True, remember=True)

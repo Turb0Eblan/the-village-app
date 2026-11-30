@@ -15,6 +15,7 @@ from PIL import Image, ImageDraw, ImageFont, ImageTk
 
 from .geo import sites, route, point_at, route_km
 from .ui_common import GREEN, RED
+from . import gestures
 
 try:
     import requests
@@ -426,6 +427,30 @@ class GeoMap:
         self.set_tiles("Google map")
         self.map.set_position(45.18, 5.56)
         self.map.set_zoom(13)
+        cv = self.map.canvas
+        cv.bind("<TouchpadScroll>", self._touchpad, add="+")
+        gestures.on_pinch(cv, self._pinch)
+
+    def _pinch(self, f, x, y):
+        import math
+        m = self.map
+        m.set_zoom(m.zoom + math.log2(f) * 1.5, relative_pointer_x=x / max(m.width, 1),
+                   relative_pointer_y=y / max(m.height, 1))
+
+    def _touchpad(self, e):
+        m = self.map
+        if gestures.is_zoom_modifier(e):
+            dx, dy = gestures.touchpad_deltas(m.canvas, e)
+            m.set_zoom(m.zoom + dy * 0.02, relative_pointer_x=e.x / max(m.width, 1),
+                       relative_pointer_y=e.y / max(m.height, 1))
+            return "break"
+        dx, dy = gestures.touchpad_deltas(m.canvas, e)
+        tx, ty = -dx / m.tile_size, -dy / m.tile_size        # two-finger scroll moves the map
+        m.upper_left_tile_pos = (m.upper_left_tile_pos[0] + tx, m.upper_left_tile_pos[1] + ty)
+        m.lower_right_tile_pos = (m.lower_right_tile_pos[0] + tx, m.lower_right_tile_pos[1] + ty)
+        m.check_map_border_crossing()
+        m.draw_move()
+        return "break"
 
     def set_tiles(self, name):
         url, mz = TILES[name]
@@ -588,7 +613,7 @@ class SldView:
         tk.Button(bar, text="+", width=2, command=lambda: self.zoom(1.25)).pack(side="left")
         tk.Button(bar, text="\u2212", width=2, command=lambda: self.zoom(0.8)).pack(side="left")
         tk.Button(bar, text="Open PDF", command=self.open_pdf).pack(side="left", padx=6)
-        self.info = tk.Label(bar, text="wheel: zoom   drag: move   double-click: fit", background="#ffffff",
+        self.info = tk.Label(bar, text="pinch / wheel: zoom   two fingers or drag: move   double-click: fit", background="#ffffff",
                              foreground="#7b7a75")
         self.info.pack(side="left", padx=6)
         self.cv = tk.Canvas(self.frame, background="#ffffff", highlightthickness=0, cursor="fleur")
@@ -600,6 +625,8 @@ class SldView:
         self._job = None
         self.cv.bind("<Configure>", lambda e: self.fit() if not self._fitted else self.render())
         self.cv.bind("<MouseWheel>", self._wheel)
+        self.cv.bind("<TouchpadScroll>", self._touchpad)
+        gestures.on_pinch(self.cv, lambda f, x, y: self.zoom(f, x, y))
         self.cv.bind("<Button-4>", lambda e: self.zoom(1.2, e.x, e.y))
         self.cv.bind("<Button-5>", lambda e: self.zoom(1 / 1.2, e.x, e.y))
         self.cv.bind("<ButtonPress-1>", self._press)
@@ -669,6 +696,15 @@ class SldView:
     def _wheel(self, e):
         self.zoom(1.15 if e.delta > 0 else 1 / 1.15, e.x, e.y)
 
+    def _touchpad(self, e):
+        dx, dy = gestures.touchpad_deltas(self.cv, e)
+        if gestures.is_zoom_modifier(e):              # Cmd/Ctrl + two-finger scroll = zoom
+            self.zoom(1.01 ** dy, e.x, e.y)
+            return
+        self.ox -= dx / self.scale                     # two-finger scroll = move
+        self.oy -= dy / self.scale
+        self.render(fast=True)
+
     def _press(self, e):
         self._last = (e.x, e.y)
 
@@ -698,7 +734,7 @@ class SldView:
         self._tk = ImageTk.PhotoImage(crop)
         c.create_image((x0 - self.ox) * self.scale, (y0 - self.oy) * self.scale, image=self._tk, anchor="nw")
         self.info.configure(text=f"zoom {self.scale / min(W / iw, H / ih) * 100:.0f} %   "
-                                 "wheel: zoom   drag: move   double-click: fit")
+                                 "pinch / wheel: zoom   two fingers or drag: move   double-click: fit")
         if fast:                       # sharp redraw once the movement stops
             if self._job:
                 c.after_cancel(self._job)
