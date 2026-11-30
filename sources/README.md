@@ -1,6 +1,6 @@
 # Team source files
 
-Results of the team studies that the app compares against or takes parameters from.
+Results of the team studies that the app compares against or takes parameters from (published with the team's agreement).
 The app does not read these files at run time: their numbers are typed into
 `village/params.py` (parameters and `HOMER_REF`), and each parameter names its source.
 

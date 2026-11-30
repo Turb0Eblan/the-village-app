@@ -4,5 +4,3 @@ __pycache__/
 ~$*.docx
 # map tile cache (re-downloaded on first use)
 data/map_tiles.sqlite
-sources/*
-!sources/README.md

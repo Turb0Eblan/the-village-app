@@ -1,0 +1,3 @@
+sep=,
+Index,"Architecture/PV (kW)","Architecture/1MLI (#)","Architecture/Hyd100 (kW)","Architecture/Converter (kW)","Architecture/Dispatch","Cost/NPC (€)","Cost/LCOE (€/kWh)","Cost/Operating cost (€/yr)","Cost/CAPEX (€)","System/Ren Frac (%)","System/Total Fuel (L/yr)","PV/CAPEX","PV/Energy Production (kWh/yr)","1MLI/Auxiliary Load Percent (%)","1MLI/Autonomy (hr)","1MLI/Annual Throughput (kWh/yr)","1MLI/Nominal Capacity (kWh)","1MLI/Accessible Capacity (kWh)","Converter/Rectifier Mean Output (kW)","Converter/Inverter Mean Output (kW)","Hyd100/Mean Output (kW)"
+1,"121.253024964307","1","21.14016","91.9129468610784","CC","1264797","0.5133218","22970.22","967848.7","100","0","121253","252172.4","0","36.74977","45323.13","1000","800.0002","0.05179986","7.30409","19.74189"
