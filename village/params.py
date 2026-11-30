@@ -447,16 +447,11 @@ YEARS = {
                  ski_tr="1 (all loads)", L1_type="auto", L2_type="auto", net_zero=False, off_grid=False,
                  min_ren=0,
                  note="Village + ski resort on the grid only. Both chairlifts with slip-ring motors (65 kW)."),
-    "2015": dict(title="2015 - Chairlift upgrade", lift2_vfd=True, ev_village=False, ev_ski=False,
-                 vil_res=False, vil_hydro=False, vil_bio=False, eco=False, eco_mode="compare",
-                 ski_tr="auto", L1_type="auto", L2_type="auto", net_zero=False, off_grid=False, min_ren=0,
-                 note="Lift 2 gets a VFD (ATV66) and 100 kW operating point. "
-                      "Ski connection rebuilt after the incident. Harmonic filter needed."),
     "2020": dict(title="2020 - Eco-district isolated", lift2_vfd=True, ev_village=True, ev_ski=True,
                  vil_res=False, vil_hydro=False, vil_bio=False, eco=True, eco_mode="isolated",
                  ski_tr="auto", L1_type="auto", L2_type="auto", net_zero=False, off_grid=False, min_ren=0,
-                 note="Village + ski on the grid (with EV chargers); the eco-district is a stand-alone "
-                      "microgrid (team HOMER ECO / ECO2)."),
+                 note="Village + ski on the grid; lift 2 renovated with a VFD (ATV66, filter), EV chargers; "
+                      "the eco-district is a stand-alone microgrid (team HOMER ECO / ECO2)."),
     "2025": dict(title="2025 - Partial RES, grid-connected", lift2_vfd=True, ev_village=True, ev_ski=True,
                  vil_res=True, vil_hydro=True, vil_bio=False, eco=True, eco_mode="grid",
                  ski_tr="auto", L1_type="auto", L2_type="auto", net_zero=False, off_grid=False, min_ren=20,
