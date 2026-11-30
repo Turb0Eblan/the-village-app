@@ -210,7 +210,7 @@ class MapPage:
         pw.add(left, weight=3)
         bar = ttk.Frame(left, padding=(4, 4))
         bar.pack(fill="x")
-        views = (list(ui_map.TILES) if ui_map.HAVE_MAP else []) + ["Schematic"]
+        views = (list(ui_map.TILES) if ui_map.HAVE_MAP else []) + ["Schematic", "Single line diagram"]
         self.view_var = tk.StringVar(value=app.settings.get("map_view", views[0]))
         if self.view_var.get() not in views:
             self.view_var.set(views[0])
@@ -226,6 +226,7 @@ class MapPage:
         self.holder.pack(fill="both", expand=True)
         self.geo = ui_map.GeoMap(self.holder, self) if ui_map.HAVE_MAP else None
         self.scheme = ui_map.Scheme(self.holder, self)
+        self.sld = ui_map.SldView(self.holder, self)
         self.view = None
 
         right = ttk.Frame(pw, padding=4)
@@ -255,7 +256,10 @@ class MapPage:
     def change_view(self, redraw=True):
         v = self.view_var.get()
         self.app.settings["map_view"] = v
-        new = self.scheme if v == "Schematic" or not self.geo else self.geo
+        new = (self.sld if v == "Single line diagram" else
+               self.scheme if v == "Schematic" or not self.geo else self.geo)
+        self.hint.configure(text="Team drawing VIL-E-SLD-20-20 (2010 and 2020 network)." if new is self.sld else
+                            "Click a block or a line: the map zooms in and shows the equipment.")
         if self.view is not new:
             if self.view:
                 self.view.frame.pack_forget()
@@ -270,7 +274,9 @@ class MapPage:
         self.view.overview()
 
     def refresh(self):
-        if self.view is self.geo and self.geo.mode not in ("overview",) and self.app.current:
+        if self.view is self.sld:
+            pass
+        elif self.view is self.geo and self.geo.mode not in ("overview",) and self.app.current:
             self.geo.open_node(self.geo.mode)
         else:
             self.view.overview()

@@ -568,6 +568,143 @@ class GeoMap:
                             icon_anchor="w", command=cmd)
 
 
+# ------------------------------------------------------- single line diagram
+SLD_PDF = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data",
+                       "single_line_diagram.pdf")
+SLD_PNG = SLD_PDF[:-4] + ".png"
+
+
+class SldView:
+    """Team single-line diagram (CAD drawing VIL-E-SLD-20-20) as a zoomable image.
+    The PDF is the source; the PNG next to it is a 300 dpi rendering. If the PDF is
+    newer and PyMuPDF is installed, the PNG is rendered again automatically."""
+
+    def __init__(self, parent, page):
+        self.page = page
+        self.frame = tk.Frame(parent, background="#ffffff")
+        bar = tk.Frame(self.frame, background="#ffffff")
+        bar.pack(fill="x")
+        tk.Button(bar, text="Fit", command=self.fit).pack(side="left", padx=2, pady=2)
+        tk.Button(bar, text="+", width=2, command=lambda: self.zoom(1.25)).pack(side="left")
+        tk.Button(bar, text="\u2212", width=2, command=lambda: self.zoom(0.8)).pack(side="left")
+        tk.Button(bar, text="Open PDF", command=self.open_pdf).pack(side="left", padx=6)
+        self.info = tk.Label(bar, text="wheel: zoom   drag: move   double-click: fit", background="#ffffff",
+                             foreground="#7b7a75")
+        self.info.pack(side="left", padx=6)
+        self.cv = tk.Canvas(self.frame, background="#ffffff", highlightthickness=0, cursor="fleur")
+        self.cv.pack(fill="both", expand=True)
+        self.img = self._load()
+        self.scale, self.ox, self.oy = 1.0, 0.0, 0.0
+        self._tk = None
+        self._fitted = False
+        self._job = None
+        self.cv.bind("<Configure>", lambda e: self.fit() if not self._fitted else self.render())
+        self.cv.bind("<MouseWheel>", self._wheel)
+        self.cv.bind("<Button-4>", lambda e: self.zoom(1.2, e.x, e.y))
+        self.cv.bind("<Button-5>", lambda e: self.zoom(1 / 1.2, e.x, e.y))
+        self.cv.bind("<ButtonPress-1>", self._press)
+        self.cv.bind("<B1-Motion>", self._drag)
+        self.cv.bind("<Double-Button-1>", lambda e: self.fit())
+
+    def _load(self):
+        try:
+            if os.path.exists(SLD_PDF) and (not os.path.exists(SLD_PNG)
+                                            or os.path.getmtime(SLD_PDF) > os.path.getmtime(SLD_PNG)):
+                import pymupdf
+                pymupdf.open(SLD_PDF)[0].get_pixmap(dpi=300).save(SLD_PNG)
+        except Exception:
+            pass
+        try:
+            return Image.open(SLD_PNG).convert("RGB")
+        except Exception:
+            return None
+
+    # ------------------------------------------------------------ view
+    def overview(self):
+        self.fit()
+
+    def open_node(self, node):
+        self.page.select("node", node)
+
+    def open_pdf(self):
+        import subprocess, sys
+        if not os.path.exists(SLD_PDF):
+            return
+        if sys.platform == "darwin":
+            subprocess.Popen(["open", SLD_PDF])
+        elif os.name == "nt":
+            os.startfile(SLD_PDF)
+        else:
+            subprocess.Popen(["xdg-open", SLD_PDF])
+
+    def _size(self):
+        return max(self.cv.winfo_width(), 50), max(self.cv.winfo_height(), 50)
+
+    def fit(self):
+        if not self.img:
+            self.render()
+            return
+        W, H = self._size()
+        iw, ih = self.img.size
+        self.scale = min(W / iw, H / ih) * 0.98
+        self.ox = (iw - W / self.scale) / 2
+        self.oy = (ih - H / self.scale) / 2
+        self._fitted = True
+        self.render()
+
+    def zoom(self, f, x=None, y=None):
+        if not self.img:
+            return
+        W, H = self._size()
+        x = W / 2 if x is None else x
+        y = H / 2 if y is None else y
+        iw, ih = self.img.size
+        fit = min(W / iw, H / ih) * 0.98
+        new = min(max(self.scale * f, fit * 0.8), 3.0)
+        ix, iy = self.ox + x / self.scale, self.oy + y / self.scale      # image point under the cursor
+        self.scale = new
+        self.ox, self.oy = ix - x / new, iy - y / new
+        self.render(fast=True)
+
+    def _wheel(self, e):
+        self.zoom(1.15 if e.delta > 0 else 1 / 1.15, e.x, e.y)
+
+    def _press(self, e):
+        self._last = (e.x, e.y)
+
+    def _drag(self, e):
+        lx, ly = self._last
+        self.ox -= (e.x - lx) / self.scale
+        self.oy -= (e.y - ly) / self.scale
+        self._last = (e.x, e.y)
+        self.render(fast=True)
+
+    def render(self, fast=False):
+        c = self.cv
+        c.delete("all")
+        W, H = self._size()
+        if not self.img:
+            c.create_text(W / 2, H / 2, text="data/single_line_diagram.png not found", fill="#7b7a75")
+            return
+        iw, ih = self.img.size
+        # visible part of the image, in image pixels
+        x0, y0 = max(0.0, self.ox), max(0.0, self.oy)
+        x1, y1 = min(iw, self.ox + W / self.scale), min(ih, self.oy + H / self.scale)
+        if x1 <= x0 or y1 <= y0:
+            return
+        crop = self.img.crop((int(x0), int(y0), int(x1 + 1), int(y1 + 1)))
+        w, h = max(1, int((x1 - x0) * self.scale)), max(1, int((y1 - y0) * self.scale))
+        crop = crop.resize((w, h), Image.BILINEAR if fast else Image.LANCZOS)
+        self._tk = ImageTk.PhotoImage(crop)
+        c.create_image((x0 - self.ox) * self.scale, (y0 - self.oy) * self.scale, image=self._tk, anchor="nw")
+        self.info.configure(text=f"zoom {self.scale / min(W / iw, H / ih) * 100:.0f} %   "
+                                 "wheel: zoom   drag: move   double-click: fit")
+        if fast:                       # sharp redraw once the movement stops
+            if self._job:
+                c.after_cancel(self._job)
+            self._job = c.after(180, self.render)
+
+
 # ------------------------------------------------------------ schematic
 class Scheme:
     """Schematic map (no internet needed). Layout follows the real geography:
