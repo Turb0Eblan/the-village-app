@@ -5,6 +5,7 @@ from tkinter import ttk
 import numpy as np
 
 from .ui_common import Plot, direction
+from .ui_map import node_status
 from .ui_nodes import monthly, MONTHS
 from .params import YEARS
 
@@ -20,20 +21,21 @@ C_MAIN, C_DIM = "#2a78d6", "#c9c8c3"
 def _money(v):
     v = float(v)
     if abs(v) >= 1e6:
-        return f"{v / 1e6:.2f} M EUR"
+        return f"{v / 1e6:.2f} M\u20ac"
     if abs(v) >= 1e3:
-        return f"{v / 1e3:.0f} k EUR"
-    return f"{v:.0f} EUR"
+        return f"{v / 1e3:.0f} k\u20ac"
+    return f"{v:.0f} \u20ac"
 
 
 class Tile(tk.Frame):
     def __init__(self, parent):
         super().__init__(parent, background=CARD, highlightbackground=LINE, highlightthickness=1,
-                         padx=12, pady=8)
+                         padx=10, pady=6)
         self.t = tk.Label(self, background=CARD, foreground=INK2, font=("Helvetica", 11), anchor="w")
-        self.v = tk.Label(self, background=CARD, foreground=INK, font=("Helvetica", 22, "bold"), anchor="w")
+        self.v = tk.Label(self, background=CARD, foreground=INK, font=("Helvetica", 17, "bold"), anchor="w")
         self.s = tk.Label(self, background=CARD, foreground=MUTED, font=("Helvetica", 10), anchor="w",
-                          justify="left")
+                          justify="left", wraplength=180)
+        self.bind("<Configure>", lambda e: self.s.configure(wraplength=max(120, e.width - 24)))
         self.t.pack(fill="x")
         self.v.pack(fill="x")
         self.s.pack(fill="x")
@@ -42,6 +44,190 @@ class Tile(tk.Frame):
         self.t.configure(text=title)
         self.v.configure(text=value, foreground=color)
         self.s.configure(text=sub)
+
+
+class SystemScheme(tk.Canvas):
+    """Compact single-line diagram of the whole system for the dashboard:
+    63/20 kV source -> L0 -> village (T1, plants) -> L1 -> ski (T2, lift drive,
+    filter) and L2 -> eco-district (or an isolated microgrid). Click a block
+    to open its detail window."""
+    F_T = ("Helvetica", 10, "bold")
+    F_S = ("Helvetica", 9)
+    F_XS = ("Helvetica", 8)
+
+    def __init__(self, parent, page):
+        super().__init__(parent, background=CARD, highlightbackground=LINE, highlightthickness=1,
+                         width=520, height=268)
+        self.page = page
+        self.run = None
+        self.bind("<Configure>", lambda e: self.draw(self.run))
+
+    # --- symbols
+    def _bus(self, x1, x2, y, w=4):
+        self.create_line(x1, y, x2, y, width=w, fill=INK, capstyle="round")
+
+    def _tr(self, x, y, tag, col=INK):           # vertical two-winding transformer, centre (x, y)
+        r = 6
+        self.create_oval(x - r, y - 2 * r + 2, x + r, y + 2, outline=col, width=1.4, fill=CARD, tags=tag)
+        self.create_oval(x - r, y - 2, x + r, y + 2 * r - 2, outline=col, width=1.4, fill=CARD, tags=tag)
+
+    def _sym(self, x, y, letter, tag, fill=CARD):  # circle with a letter (G, M)
+        self.create_oval(x - 8, y - 8, x + 8, y + 8, outline=INK, width=1.4, fill=fill, tags=tag)
+        self.create_text(x, y, text=letter, font=("Helvetica", 8, "bold"), fill=INK, tags=tag)
+
+    def _load(self, x, y, tag):
+        self.create_line(x, y, x, y + 12, arrow="last", width=1.4, fill=INK, tags=tag)
+
+    def _cap(self, x, y, tag):
+        self.create_line(x - 7, y, x + 7, y, width=2, fill=INK, tags=tag)
+        self.create_line(x - 7, y + 4, x + 7, y + 4, width=2, fill=INK, tags=tag)
+
+    def _txt(self, x, y, text, tag="", font=None, col=INK2, anchor="n"):
+        self.create_text(x, y, text=text, font=font or self.F_XS, fill=col, anchor=anchor, tags=tag,
+                         justify="center" if anchor in ("n", "s") else "left")
+
+    def _line(self, pts, ln, run, label, lab_xy, anchor="s"):
+        st = node_status(run, ln)
+        col = BAD if st == "FAIL" else C_MAIN
+        ug = ln in run["net"] and run["net"][ln].get("type") == "UG"
+        self.create_line(*pts, width=2.5, fill=col, dash=(5, 3) if ug else (), tags=ln)
+        self._txt(*lab_xy, label, ln, self.F_XS, INK2, anchor)
+
+    def _title(self, x, y, text, node, run, anchor="sw"):
+        st = node_status(run, node)
+        mark = "✓" if st != "FAIL" else "✗"
+        self.create_text(x, y, text=f"{text}  {mark}", font=self.F_T, anchor=anchor,
+                         fill=BAD if st == "FAIL" else INK, tags=node)
+
+    # --- drawing
+    def draw(self, run):
+        self.run = run
+        self.delete("all")
+        W, H = max(self.winfo_width(), 500), max(self.winfo_height(), 200)
+        if not run:
+            self.create_text(W / 2, H / 2, text="System scheme - press Calculate", fill=MUTED, font=self.F_S)
+            return
+        p, net, k, S = run["params"], run["net"], run["kpi"], run["setup"]
+        X = lambda f: f * W
+        y_mv, y_lv, y_eco = 0.21 * H, 0.54 * H, 0.89 * H
+
+        # source 63/20 kV
+        xs = X(0.07)
+        self.create_line(xs, y_mv - 26, xs, y_mv - 14, width=1.4, fill=INK, tags="source")
+        self._txt(xs, y_mv - 28, "63 kV", "source", self.F_XS, INK2, "s")
+        self._tr(xs, y_mv - 4, "source")
+        self._bus(X(0.035), X(0.105), y_mv + 10)
+        self._title(X(0.02), y_mv + 26, "Source", "source", run, "nw")
+        self._txt(X(0.02), y_mv + 42, f"Isc {net['isc']['Q0']:.1f} kA", "source", self.F_XS, INK2, "nw")
+
+        # L0
+        self._line((X(0.105), y_mv + 10, X(0.17), y_mv + 10, X(0.17), y_mv, X(0.22), y_mv), "L0", run,
+                   f"L0 {p['geo.L0_len']:g} km", (X(0.16), y_mv - 4))
+
+        # village MV bus with T1 and plants
+        x1, x2 = X(0.22), X(0.52)
+        self._bus(x1, x2, y_mv)
+        self._title(x1, y_mv - 6, "Village 20 kV", "village", run)
+        xt = X(0.27)
+        self.create_line(xt, y_mv, xt, y_lv - 34, fill=INK, width=1.4, tags="village")
+        self._tr(xt, y_lv - 24, "village")
+        self.create_line(xt, y_lv - 14, xt, y_lv, fill=INK, width=1.4, tags="village")
+        self._bus(X(0.23), X(0.33), y_lv, 3)
+        self._txt(xt - 10, y_lv - 30, f"T1\n{k['T1 village'].replace('1 x ', '')}", "village", self.F_XS, INK2, "ne")
+        self._load(X(0.25), y_lv, "village")
+        self._txt(X(0.25), y_lv + 14, f"{k['Village peak (kW)']:.0f} kW", "village")
+        if S.get("ev_village"):
+            self.create_line(X(0.31), y_lv, X(0.31), y_lv + 8, fill=INK, width=1.4, tags="village")
+            self.create_rectangle(X(0.31) - 9, y_lv + 8, X(0.31) + 9, y_lv + 20, outline=INK, fill="#e2efda", tags="village")
+            self._txt(X(0.31), y_lv + 9, "EV", "village", ("Helvetica", 7, "bold"), INK)
+        c = run["ev"]["best"]["case"]
+        plants = []
+        if c.get("pv"):
+            plants.append(("PV", f"{c['pv']:.0f} kWp", C_PV))
+        if c.get("hydro"):
+            plants.append(("G", f"hydro {run['ev']['hydro']['Pr']:.0f} kW", C_HY))
+        if c.get("bio"):
+            plants.append(("G", f"biogas {c['bio']:.0f} kW", C_BIO))
+        if c.get("bat"):
+            plants.append(("B", f"bat {c['bat']:.0f} kWh", C_BAT))
+        for j, (sym, lab, colr) in enumerate(plants[:3]):
+            xp = X(0.37 + 0.065 * j)
+            self.create_line(xp, y_mv, xp, y_lv - 34, fill=INK, width=1.4, tags="village")
+            self._tr(xp, y_lv - 24, "village")
+            self.create_line(xp, y_lv - 14, xp, y_lv - 6, fill=INK, width=1.4, tags="village")
+            self.create_oval(xp - 9, y_lv - 6, xp + 9, y_lv + 12, outline=INK, width=1.4, fill=colr, tags="village")
+            self._txt(xp, y_lv - 2, sym if sym != "PV" else "PV", "village", ("Helvetica", 7, "bold"), INK)
+            self._txt(xp, y_lv + 15, lab.replace(" ", "\n", 1), "village")
+        if not plants:
+            self._txt(X(0.41), y_lv - 10, "no local\ngeneration", "village", self.F_XS, MUTED)
+
+        # L1 and ski resort
+        self._line((x2, y_mv, X(0.66), y_mv), "L1", run, f"L1 {net['L1']['name']}, {p['geo.L1_len']:g} km",
+                   (X(0.59), y_mv - 4))
+        s1, s2 = X(0.66), X(0.97)
+        self._bus(s1, s2, y_mv)
+        self._title(X(0.80), y_mv - 6, "Ski 20 kV", "ski", run)
+        xt2 = X(0.72)
+        self.create_line(xt2, y_mv, xt2, y_lv - 34, fill=INK, width=1.4, tags="ski")
+        self._tr(xt2, y_lv - 24, "ski")
+        self.create_line(xt2, y_lv - 14, xt2, y_lv, fill=INK, width=1.4, tags="ski")
+        self._txt(xt2 + 10, y_lv - 30, f"T2\n{k['T2 ski']}", "ski", self.F_XS, INK2, "nw")
+        self._bus(X(0.67), X(0.97), y_lv, 3)
+        h = net.get("harm")
+        xm = X(0.79)
+        if h:
+            self.create_line(xm, y_lv, xm, y_lv + 6, fill=INK, width=1.4, tags="ski")
+            self.create_rectangle(xm - 12, y_lv + 6, xm + 12, y_lv + 18, outline=INK, fill=CARD, tags="ski")
+            self._txt(xm, y_lv + 7, "VFD", "ski", ("Helvetica", 7, "bold"), INK)
+            self.create_line(xm, y_lv + 18, xm, y_lv + 22, fill=INK, width=1.4, tags="ski")
+            self._sym(xm, y_lv + 30, "M", "ski")
+            self._txt(xm, y_lv + 40, f"lift 2\n{h['motor']['P_kW']} kW", "ski")
+            if h["Q_filter"]:
+                xf = X(0.87)
+                self.create_line(xf, y_lv, xf, y_lv + 10, fill=INK, width=1.4, tags="ski")
+                self._cap(xf, y_lv + 10, "ski")
+                self._txt(xf, y_lv + 18, f"filter\n{h['Q_filter']:.0f} kvar", "ski")
+        else:
+            self.create_line(xm, y_lv, xm, y_lv + 22, fill=INK, width=1.4, tags="ski")
+            self._sym(xm, y_lv + 30, "M", "ski")
+            self._txt(xm, y_lv + 40, "lift 2\nslip-ring", "ski")
+        self.create_line(X(0.69), y_lv, X(0.69), y_lv + 8, fill=INK, width=1.4, tags="ski")
+        self._sym(X(0.69), y_lv + 16, "M", "ski")
+        self._txt(X(0.69), y_lv + 26, "lift 1", "ski")
+        self._load(X(0.94), y_lv, "ski")
+        self._txt(X(0.94), y_lv + 14, f"{k['Ski peak (kW)']:.0f} kW", "ski")
+
+        # eco-district
+        e = run.get("eco")
+        if S.get("eco") and e:
+            from .ui_map import eco_variant
+            v = eco_variant(run)
+            b = e[v]["best"]
+            lab = b["label"].replace(" + ", ", ")
+            if v == "grid" and "L2" in net:
+                xl = X(0.50)
+                self._line((xl, y_mv, xl, y_eco, X(0.56), y_eco), "L2", run,
+                           f"L2 {p['geo.L2_len']:g} km", (xl - 4, y_eco - 4), "se")
+                self._bus(X(0.56), X(0.70), y_eco)
+                tr = net["eco_conn"]["tr"]["row"]["Sn_kVA"]
+                xe = X(0.72)
+                self.create_line(X(0.70), y_eco, xe, y_eco, fill=INK, width=1.4, tags="eco")
+                self.create_oval(xe, y_eco - 6, xe + 12, y_eco + 6, outline=INK, width=1.4, fill=CARD, tags="eco")
+                self.create_oval(xe + 8, y_eco - 6, xe + 20, y_eco + 6, outline=INK, width=1.4, fill=CARD, tags="eco")
+                self._title(X(0.56), y_eco - 6, "Eco 20 kV", "eco", run)
+                self._txt(xe + 26, y_eco - 14, f"T3 {tr} kVA\n{lab}", "eco", self.F_XS, INK2, "nw")
+            else:
+                self.create_rectangle(X(0.50), y_eco - 24, X(0.98), y_eco + 20, outline=INK2, dash=(4, 3),
+                                      fill=CARD, tags="eco")
+                self._title(X(0.515), y_eco - 4, "Eco-district (isolated microgrid)", "eco", run, "sw")
+                self._txt(X(0.515), y_eco - 1, lab, "eco", self.F_XS, INK2, "nw")
+        else:
+            self._txt(X(0.56), y_eco, "eco-district: not built in this year", "", self.F_XS, MUTED, "w")
+        self._txt(X(0.02), H - 6, "click a block for details", "", ("Helvetica", 8), MUTED, "sw")
+        for n in ("source", "village", "ski", "eco", "L0", "L1", "L2"):
+            self.tag_bind(n, "<Button-1>", lambda ev, n=n: self.page.open(n))
+            self.tag_bind(n, "<Enter>", lambda ev: self.configure(cursor="hand2"))
+            self.tag_bind(n, "<Leave>", lambda ev: self.configure(cursor=""))
 
 
 class DashboardPage:
@@ -58,14 +244,18 @@ class DashboardPage:
         self.run_cb.pack(side="right")
         self.run_cb.bind("<<ComboboxSelected>>", lambda e: self.draw())
         tk.Label(bar, text="run:", background=SURF, foreground=INK2).pack(side="right", padx=4)
-        tiles = tk.Frame(self.frame, background=SURF)
-        tiles.pack(fill="x", padx=10)
+        top = tk.Frame(self.frame, background=SURF)
+        top.pack(fill="x", padx=10)
+        self.scheme = SystemScheme(top, self)
+        self.scheme.grid(row=0, column=0, rowspan=2, sticky="nsew", padx=4, pady=4)
         self.tiles = []
         for k in range(8):
-            t = Tile(tiles)
-            t.grid(row=k // 4, column=k % 4, sticky="nsew", padx=4, pady=4)
-            tiles.columnconfigure(k % 4, weight=1, uniform="t")
+            t = Tile(top)
+            t.grid(row=k // 4, column=1 + k % 4, sticky="nsew", padx=4, pady=4)
+            top.columnconfigure(1 + k % 4, weight=1, uniform="t")
             self.tiles.append(t)
+        top.rowconfigure(0, weight=1)
+        top.rowconfigure(1, weight=1)
         self.plot = Plot(self.frame, 12, 6.2, toolbar=False)
         self.plot.pack(fill="both", expand=True, padx=10, pady=(4, 10))
         self.plot.fig.set_facecolor(SURF)
@@ -89,8 +279,14 @@ class DashboardPage:
             return runs[vals.index(self.run_var.get())]
         return self.app.current
 
+    def open(self, node):
+        from .ui_nodes import NodeWindow
+        if self.run():
+            NodeWindow(self.app, node)
+
     def draw(self):
         r = self.run()
+        self.scheme.draw(r)
         fig = self.plot.fig
         fig.clear()
         if not r:
@@ -125,25 +321,26 @@ class DashboardPage:
         save = ev["base"]["NPC"] - b["NPC"]
         self.tiles[0].set("Village + ski system NPC", _money(b["NPC"]),
                           f"{'saves' if save >= 0 else 'costs'} {_money(abs(save))} vs grid only\n{b['label']}")
-        self.tiles[1].set("Cost of energy (LCOE)", f"{b['LCOE']:.3f} EUR/kWh",
+        self.tiles[1].set("Cost of energy (LCOE)", f"{b['LCOE']:.3f} \u20ac/kWh",
                           f"EDF {b['tariff']['option']}, subscription {b['P_sub']:.0f} kW")
+        nz = b["exp"] >= b["imp"]
         self.tiles[2].set("Renewable share", f"{b['REN']:.1f} %",
-                          "net-zero target" + (" met" if b["REN"] >= 99.9 else " not met")
+                          ("\u2713 net-zero: export \u2265 import over the year" if nz else "\u2717 net-zero not met")
                           if r["setup"].get("net_zero") else f"renewables {b['E_ren'] / 1e3:,.0f} MWh/yr",
                           GOOD if b["REN"] >= 50 else INK)
         self.tiles[3].set("CO2 from grid import", f"{b['co2']:.0f} t/yr",
                           f"import {b['imp'] / 1e3:,.0f} MWh, export {b['exp'] / 1e3:,.0f} MWh")
-        self.tiles[4].set("Peak load village / ski", f"{k['Village peak (kW)']:.0f} / {k['Ski peak (kW)']:.0f} kW",
+        self.tiles[4].set("Peak village / ski", f"{k['Village peak (kW)']:.0f} / {k['Ski peak (kW)']:.0f} kW",
                           f"T1 {k['T1 village']}, T2 {k['T2 ski']}")
         net = r["net"]
-        self.tiles[5].set("Voltage drop village / ski", f"{net['dU_village']:.1f} / {net['dU_ski']:.1f} %",
+        self.tiles[5].set("Voltage drop vil. / ski", f"{net['dU_village']:.1f} / {net['dU_ski']:.1f} %",
                           f"limit {r['params']['geo.dU_tot_max']:.0f} %, L1 {net['L1']['name']}",
                           GOOD if max(net["dU_village"], net["dU_ski"]) <= r["params"]["geo.dU_tot_max"] else BAD)
         eco = r.get("eco")
         if eco and eco.get("decision"):
             d = eco["decision"]
             best = eco["grid" if d == "grid" else "iso"]["best"]
-            self.tiles[6].set("Eco-district", "grid connection" if d == "grid" else "stand-alone",
+            self.tiles[6].set("Eco-district", "grid (L2)" if d == "grid" else "stand-alone",
                               f"NPC {_money(best['NPC'])}, break-even {eco.get('breakeven_km', 0):.1f} km\n{best['label']}")
         elif eco and "iso" in eco:
             self.tiles[6].set("Eco-district", "stand-alone", f"NPC {_money(eco['iso']['best']['NPC'])}")
