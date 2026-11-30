@@ -179,6 +179,10 @@ def evaluate(case, load, res, p, prof, mode, extra=None):
     if hy:
         gen = gen + hy["hourly"]
         comps["Hydro"] = npc_component(hy["capex"], hy["om"], p["hyd.life"], i, n)
+    eh = res.get("eco_hydro") if case.get("eco_hydro") else None
+    if eh:
+        gen = gen + eh["hourly"]
+        comps["Eco stream hydro"] = npc_component(eh["capex"], eh["om"], p["hyd.life"], i, n)
     bat = case.get("bat", 0)
     bio = case.get("bio", 0)
     d = dispatch(load, gen, mode != "iso", p, bat, bio, res["bio_day"] if bio else None)
@@ -225,6 +229,8 @@ def describe(case):
         parts.append(f"PV {case['pv']:.0f} kWp")
     if case.get("hydro"):
         parts.append({"village": "river hydro", "A": "hydro A", "B": "hydro B"}[case["hydro"]])
+    if case.get("eco_hydro"):
+        parts.append("eco hydro B")
     if case.get("wind"):
         parts.append(f"{case['wind']:.0f} x wind")
     if case.get("bat"):
@@ -347,12 +353,15 @@ def log_hydro(h, log, tag):
 
 def run_village_energy(p, S, prof, log, progress=None):
     tag = "energy-village"
+    off = bool(S.get("off_grid"))
     load = prof.vil_P + prof.ski_P
     pv, wind, bio = resources(p, prof, log, tag)
     hy = hydro_site(p, "village")
     log.head(tag, "River hydro plant (village site)")
     log_hydro(hy, log, tag)
     res = dict(pv=pv, wind=wind, bio_day=bio, hydro={"village": hy})
+    if off:
+        return _full_res(p, S, prof, log, tag, load, res, progress)
     space = dict(pv=p.list("opt.vil_pv") if S["vil_res"] else [0.0],
                  hydro=[None, "village"] if (S["vil_res"] and S["vil_hydro"]) else [None],
                  bat=p.list("opt.vil_bat") if S["vil_res"] else [0.0],
@@ -389,6 +398,51 @@ def run_village_energy(p, S, prof, log, progress=None):
                                for o in best["tariff_all"]]))
 
 
+def _full_res(p, S, prof, log, tag, load_vs, res, progress):
+    """2030 Full RES: village + ski (+ eco-district) on one off-grid microgrid."""
+    eco = bool(S["eco"])
+    load = load_vs + (prof.eco_P if eco else 0.0)
+    if eco:
+        hB = hydro_site(p, "B")
+        res["eco_hydro"] = hB
+        log.head(tag, "Eco-district stream hydro (part of the Full RES system)")
+        log_hydro(hB, log, tag)
+    space = dict(pv=p.list("opt.full_pv"),
+                 hydro=[None, "village"] if S["vil_hydro"] else [None],
+                 eco_hydro=[True] if eco else [False],
+                 bat=p.list("opt.full_bat"),
+                 bio=p.list("opt.full_bio") if S["vil_bio"] else [0.0])
+    cons = dict(max_unmet=p["opt.max_unmet"])
+    results = optimise("Full RES", load, res, p, prof, "iso", space, cons, progress)
+    base = evaluate(dict(pv=0, hydro=None, bat=0, bio=0), load, res, p, prof, "village")
+    none = dict(option="none (off-grid)", P_sub=0.0, fixed=0, energy=0, over_kwh=0, overrun=0,
+                hours_over=0, total=0.0, util=0)
+    for r in results:
+        r["tariff"], r["tariff_all"], r["P_sub"] = none, [], 0.0
+    best = results[0]
+    log.head(tag, "Full RES system: village + ski" + (" + eco-district" if eco else "") + " off-grid")
+    log.add(tag, "Load served", "village + ski" + (" + eco-district" if eco else ""),
+            float(load.sum()) / 1000, "MWh/yr", note=f"peak {float(load.max()):.0f} kW")
+    log.add(tag, "Search space", "all combinations", len(results), "systems",
+            note=", ".join(f"{k}: {v}" for k, v in space.items()))
+    log.add(tag, "Objective", "min NPC = sum (CAPEX + O&M x PWF + replacements - salvage), no grid",
+            None, note=f"constraint: unmet load <= {p['opt.max_unmet']} % (HOMER capacity shortage)")
+    log.add(tag, "Same load on the grid (reference)", "NPC of the EDF bill", base["NPC"], "EUR",
+            note=f"subscription {base['P_sub']:.0f} kW, option {base['tariff']['option']}")
+    bound_warn(best, space, log, tag, probe=lambda c: _probe(c, load, res, p, prof, "iso", cons))
+    log.add(tag, "Best system", best["label"], best["NPC"], "EUR",
+            status="OK" if best["feasible"] else "FAIL",
+            note=f"LCOE {best['LCOE']:.4f} EUR/kWh, unmet {best['unmet_pct']:.3f} %, curtailed "
+                 f"{best['curt'] / 1e6:.1f} GWh")
+    log.add(tag, "Network note", "no EDF connection",
+            None, note="L0 carries no import/export; short-circuit levels from the 20 kV source are kept "
+                       "as the design reference, in island mode they come from the converters")
+    return dict(load=load, results=results, best=best, base=base, res=res, hydro=res["hydro"]["village"],
+                off_grid=True, table=table_of(results, "iso"),
+                tariff_table=(["option", "P_sub kW", "fixed EUR", "energy EUR", "overrun EUR",
+                               "hours over", "total EUR/yr"], [["none (off-grid)", 0, 0, 0, 0, 0, 0]]))
+
+
 def run_eco_energy(p, S, prof, log, conn=None, progress=None):
     tag = "energy-eco"
     load = prof.eco_P
@@ -400,7 +454,7 @@ def run_eco_energy(p, S, prof, log, conn=None, progress=None):
     log_hydro(hB, log, tag)
     res = dict(pv=pv, wind=wind, bio_day=bio, hydro={"A": hA, "B": hB})
     out = dict(load=load, res=res, hA=hA, hB=hB)
-    modes = ["iso", "grid"] if S["eco_mode"] == "compare" else (["iso"] if S["eco_mode"] == "isolated" else ["grid"])
+    modes = ["iso"] if S["eco_mode"] == "isolated" else ["iso", "grid"]   # grid: iso kept for break-even
     if "grid" in modes and conn is None:
         modes.remove("grid")
     if "iso" in modes:
@@ -460,4 +514,8 @@ def run_eco_energy(p, S, prof, log, conn=None, progress=None):
                 "grid connection" if p["geo.L2_len"] < D else "stand-alone",
                 note="the cheaper option for the real distance")
         out["decision"] = "grid" if p["geo.L2_len"] < D else "iso"
+        if S["eco_mode"] == "grid":
+            out["decision"] = "grid"
+            log.add(tag, "Year setup", "eco-district supply = grid", "grid connection", "",
+                    note="fixed by the scenario; the break-even above shows whether it is also the cheaper option")
     return out

@@ -26,12 +26,29 @@ def run(p, setup, progress=None, label=None):
     dg = [("PV plant", bc.get("pv", 0)),
           ("River hydro", ev["hydro"]["Pr"] if bc.get("hydro") else 0),
           ("Biogas CHP", bc.get("bio", 0))]
-    net = run_network(p, S, prof, log, export_kw=ev["best"]["gen"] if S["vil_res"] else None,
+    off = bool(S.get("off_grid"))
+    net = run_network(p, S, prof, log, export_kw=ev["best"]["gen"] if (S["vil_res"] and not off) else None,
                       dg=dg if S["vil_res"] else None)
     _system_elements(net["elements"]["village"], ev["best"], ev["res"], p)
 
     eco = None
-    if S["eco"]:
+    if S["eco"] and off:
+        # the eco-district is part of the Full RES system: show its share of it
+        b = ev["best"]
+        E_eco = float(prof.eco_P.sum())
+        share = E_eco / max(float(ev["load"].sum()), 1.0)
+        sb = dict(b, label="share of the Full RES system", NPC=b["NPC"] * share, CAPEX=b["CAPEX"] * share)
+        eco = dict(merged=True, decision="grid", load=prof.eco_P, res=ev["res"], share=share,
+                   grid=dict(results=[sb], best=sb, table=(["quantity", "value"], [
+                       ["eco-district energy (MWh/yr)", round(E_eco / 1000, 1)],
+                       ["share of the Full RES load (%)", round(share * 100, 2)],
+                       ["share of the system NPC (EUR)", round(sb["NPC"])],
+                       ["system LCOE (EUR/kWh)", round(b["LCOE"], 4)]])))
+        log.head("energy-eco", "Eco-district inside the Full RES system")
+        log.add("energy-eco", "Eco-district share", "E_eco / E_total", share * 100, "%",
+                note=f"{E_eco / 1000:.1f} MWh/yr fed through L2 by the common microgrid")
+        log.add("energy-eco", "Share of the system cost", "NPC_total x share", sb["NPC"], "EUR")
+    elif S["eco"]:
         say("Eco-district energy system")
         eco = run_eco_energy(p, S, prof, log, conn=net.get("eco_conn"), progress=say)
         if "iso" in eco:
@@ -69,6 +86,9 @@ def run(p, setup, progress=None, label=None):
     k["Grid export (MWh/yr)"] = round(b["exp"] / 1000, 1)
     k["CO2 (t/yr)"] = round(b["co2"], 1)
     k["Saving vs grid only (EUR NPC)"] = round(ev["base"]["NPC"] - b["NPC"])
+    if off:
+        k["Unmet load (%)"] = round(b["unmet_pct"], 3)
+        k["Curtailed (MWh/yr)"] = round(b["curt"] / 1000, 1)
     if eco:
         if "iso" in eco:
             k["Eco isolated system"] = eco["iso"]["best"]["label"]
@@ -77,6 +97,8 @@ def run(p, setup, progress=None, label=None):
         if "grid" in eco:
             k["Eco grid system"] = eco["grid"]["best"]["label"]
             k["Eco grid NPC (EUR)"] = round(eco["grid"]["best"]["NPC"])
+        if eco.get("merged"):
+            k["Eco-district"] = f"part of the Full RES system ({eco['share'] * 100:.1f} % of the load)"
         if "breakeven_km" in eco:
             k["Break-even distance (km)"] = round(eco["breakeven_km"], 1)
             k["Break-even, HOMER cost (km)"] = round(eco["breakeven_km_homer"], 1)
@@ -89,7 +111,7 @@ def run(p, setup, progress=None, label=None):
                time=time.strftime("%H:%M:%S"), seconds=time.time() - t0)
     tabs = {}
     tabs.update(net["tables"])
-    tabs["Village DG options (best 25)"] = ev["table"]
+    tabs["Full RES options (best 25)" if off else "Village DG options (best 25)"] = ev["table"]
     tabs["EDF tariff options"] = ev["tariff_table"]
     if eco:
         if "iso" in eco:

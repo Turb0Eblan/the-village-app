@@ -249,7 +249,10 @@ def node_card_lines(run, node):
             out += ["isolated: " + e["iso"]["best"]["label"], f"   NPC {e['iso']['best']['NPC'] / 1e6:.2f} MEUR"]
         if "grid" in e:
             out += ["grid: " + e["grid"]["best"]["label"], f"   NPC {e['grid']['best']['NPC'] / 1e6:.2f} MEUR"]
-        if e.get("decision"):
+        if e.get("merged"):
+            out = ["part of the Full RES microgrid (fed by L2)",
+                   f"   {e['share'] * 100:.1f} % of the load, NPC share {e['grid']['best']['NPC'] / 1e6:.2f} MEUR"]
+        elif e.get("decision"):
             out.append("cheaper: " + ("grid connection" if e["decision"] == "grid" else "isolated"))
         return out
     return []
@@ -294,7 +297,7 @@ def line_short(run, ln):
         return ["not built"]
     L = net[ln]
     out = [f"{L['name']}, {p['geo.' + ln + '_len']} km, dU {L['dU_cum']:.2f} %"]
-    if ln == "L2" and run.get("eco") and run["eco"].get("decision"):
+    if ln == "L2" and run.get("eco") and "breakeven_km" in run["eco"]:
         out.append(f"break-even {run['eco']['breakeven_km']:.1f} km")
     return out
 
@@ -309,7 +312,7 @@ def line_lines(run, ln):
         return ["not built" if ln == "L2" and run["setup"]["eco"] else "-"]
     L = net[ln]
     out = [f"{L['name']} ({L['type']}), {p['geo.' + ln + '_len']} km", f"dU cum. {L['dU_cum']:.2f} %"]
-    if ln == "L2" and run.get("eco") and run["eco"].get("decision"):
+    if ln == "L2" and run.get("eco") and "breakeven_km" in run["eco"]:
         e = run["eco"]
         out.append(f"break-even {e['breakeven_km']:.1f} km -> " + ("connect" if e["decision"] == "grid" else "isolated"))
     return out

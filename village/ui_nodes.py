@@ -454,6 +454,16 @@ class NodeWindow(tk.Toplevel):
 
     def tab_energy_eco(self, run):
         eco = run["eco"]
+        if eco.get("merged"):
+            f = ttk.Frame(self.nb)
+            self.nb.add(f, text="Full RES share")
+            ttk.Label(f, text="In this year the eco-district has no system of its own: it is one of the loads of the "
+                              "Full RES microgrid (see the village window), fed through L2.",
+                      wraplength=700, font=("Helvetica", 11, "bold")).pack(anchor="w", padx=6, pady=4)
+            tf, tv = make_table(f, height=6)
+            tf.pack(fill="both", expand=True)
+            fill_table(tv, *eco["grid"]["table"])
+            return
         for key, title in (("iso", "Isolated microgrid"), ("grid", "Grid-connected")):
             if key not in eco:
                 continue

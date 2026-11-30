@@ -723,10 +723,11 @@ class ComparePage:
                 elif "Break-even" in ref["case"] and r.get("eco") and "breakeven_km" in r["eco"]:
                     app_v = (f"{r['eco']['breakeven_km_homer']:.1f} km with HOMER cost, "
                              f"{r['eco']['breakeven_km']:.1f} km with designed L2")
-                elif "net-zero" in ref["case"]:
+                elif "Full RES" in ref["case"] or "net-zero" in ref["case"]:
                     b = r["ev"]["best"]
                     app_v = f"NPC {b['NPC']:,.0f}, LCOE {b['LCOE']:.4f}, ren. {b['REN']:.1f} %: {b['label']}"
-            val = (f"NPC {ref['NPC']:,.0f}, LCOE {ref['LCOE']}, ren. {ref['REN']} %"
+            val = (ref["text"] if ref.get("text") else
+                   f"NPC {ref['NPC']:,.0f}, LCOE {ref['LCOE']}, ren. {ref['REN']} %"
                    if ref.get("NPC") else f"{ref.get('dist_km')} km")
             rows.append([ref["case"], ref["year"], ref["arch"], val, app_v, ref["src"]])
         fill_table(self.tv2, ["case", "year", "HOMER architecture", "HOMER result", "this app (latest run)",

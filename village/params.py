@@ -195,6 +195,11 @@ SECTIONS = [
         P("eco_bat", "Eco battery sizes", "0, 250, 500, 1000, 1500, 2000", "kWh"),
         P("eco_wind", "Eco wind turbines", "0, 3", "#"),
         P("eco_bio", "Eco biogas sizes", "0, 15, 30", "kW"),
+        P("full_pv", "Full RES PV sizes", "10000, 15000, 20000, 25000, 30000, 40000", "kWp",
+          "team HOMER FullRES: 28 882 kW"),
+        P("full_bat", "Full RES battery sizes", "20000, 40000, 60000, 80000, 100000", "kWh",
+          "team HOMER FullRES: 96 000 kWh"),
+        P("full_bio", "Full RES biogas sizes", "0, 100, 200", "kW", "team HOMER FullRES: 100 kW"),
         P("max_unmet", "Max unmet load (isolated)", 0.1, "%", "HOMER capacity shortage"),
     ]),
 ]
@@ -432,58 +437,61 @@ SETUP_FIELDS = [
     ("L1_type", "L1 village -> ski line", ["auto", "OHL", "UG"]),
     ("L2_type", "L2 village -> eco line", ["auto", "OHL", "UG"]),
     ("net_zero", "Net-zero energy target (export >= import)", "bool"),
+    ("off_grid", "Full RES: village + ski + eco on one off-grid microgrid (no EDF)", "bool"),
     ("min_ren", "Minimum renewable fraction of village system (%)", "num"),
 ]
 
 YEARS = {
-    "2010": dict(title="2010 - Establishment", lift2_vfd=False, ev_village=False, ev_ski=False,
+    "2010": dict(title="2010 - Base", lift2_vfd=False, ev_village=False, ev_ski=False,
                  vil_res=False, vil_hydro=False, vil_bio=False, eco=False, eco_mode="compare",
-                 ski_tr="1 (all loads)", L1_type="auto", L2_type="auto", net_zero=False, min_ren=0,
-                 note="Grid only. Both chairlifts with slip-ring motors (65 kW)."),
+                 ski_tr="1 (all loads)", L1_type="auto", L2_type="auto", net_zero=False, off_grid=False,
+                 min_ren=0,
+                 note="Village + ski resort on the grid only. Both chairlifts with slip-ring motors (65 kW)."),
     "2015": dict(title="2015 - Chairlift upgrade", lift2_vfd=True, ev_village=False, ev_ski=False,
                  vil_res=False, vil_hydro=False, vil_bio=False, eco=False, eco_mode="compare",
-                 ski_tr="auto", L1_type="auto", L2_type="auto", net_zero=False, min_ren=0,
+                 ski_tr="auto", L1_type="auto", L2_type="auto", net_zero=False, off_grid=False, min_ren=0,
                  note="Lift 2 gets a VFD (ATV66) and 100 kW operating point. "
                       "Ski connection rebuilt after the incident. Harmonic filter needed."),
-    "2020": dict(title="2020 - EV charging", lift2_vfd=True, ev_village=True, ev_ski=True,
-                 vil_res=False, vil_hydro=False, vil_bio=False, eco=False, eco_mode="compare",
-                 ski_tr="auto", L1_type="auto", L2_type="auto", net_zero=False, min_ren=0,
-                 note="50 kW fast + 2x22 kW in village, 2x22 kW at ski resort."),
-    "2025": dict(title="2025 - Partial renewables", lift2_vfd=True, ev_village=True, ev_ski=True,
-                 vil_res=True, vil_hydro=True, vil_bio=False, eco=False, eco_mode="compare",
-                 ski_tr="auto", L1_type="auto", L2_type="auto", net_zero=False, min_ren=20,
-                 note="PV + river hydro in the village (at least 20 % renewable) to cut the EDF subscription."),
-    "2026": dict(title="2026 - Eco-district (project task)", lift2_vfd=True, ev_village=True,
-                 ev_ski=True, vil_res=True, vil_hydro=True, vil_bio=False, eco=True,
-                 eco_mode="compare", ski_tr="auto", L1_type="auto", L2_type="auto", net_zero=False, min_ren=20,
-                 note="Final state of the subject: new lift, chargers, eco-district "
-                      "(isolated vs grid-connected, break-even distance)."),
-    "2030": dict(title="2030 - Net-zero", lift2_vfd=True, ev_village=True, ev_ski=True,
-                 vil_res=True, vil_hydro=True, vil_bio=True, eco=True, eco_mode="isolated",
-                 ski_tr="auto", L1_type="auto", L2_type="auto", net_zero=True, min_ren=0,
-                 note="Village exports at least as much as it imports over the year."),
+    "2020": dict(title="2020 - Eco-district isolated", lift2_vfd=True, ev_village=True, ev_ski=True,
+                 vil_res=False, vil_hydro=False, vil_bio=False, eco=True, eco_mode="isolated",
+                 ski_tr="auto", L1_type="auto", L2_type="auto", net_zero=False, off_grid=False, min_ren=0,
+                 note="Village + ski on the grid (with EV chargers); the eco-district is a stand-alone "
+                      "microgrid (team HOMER ECO / ECO2)."),
+    "2025": dict(title="2025 - Partial RES, grid-connected", lift2_vfd=True, ev_village=True, ev_ski=True,
+                 vil_res=True, vil_hydro=True, vil_bio=False, eco=True, eco_mode="grid",
+                 ski_tr="auto", L1_type="auto", L2_type="auto", net_zero=False, off_grid=False, min_ren=20,
+                 note="PV + river hydro in the village (at least 20 % renewable); the eco-district is "
+                      "connected to the grid by L2 (team HOMER ECO3+grid). The isolated option is still "
+                      "computed for the break-even distance."),
+    "2030": dict(title="2030 - Full RES", lift2_vfd=True, ev_village=True, ev_ski=True,
+                 vil_res=True, vil_hydro=True, vil_bio=True, eco=True, eco_mode="grid",
+                 ski_tr="auto", L1_type="auto", L2_type="auto", net_zero=False, off_grid=True, min_ren=0,
+                 note="Village, ski resort and eco-district run on one renewable microgrid without the "
+                      "EDF grid (team HOMER FullRES)."),
 }
-DEFAULT_YEAR = "2026"
+DEFAULT_YEAR = "2025"
 
 # ------------------------------------------- team HOMER results (for compare)
 HOMER_REF = [
-    {"case": "Eco-district isolated (HOMER, team)", "year": "2026",
+    {"case": "Eco-district isolated (HOMER, team)", "year": "2020",
      "arch": "PV 121 kW, 1 MWh Li-ion, hydro 21.1 kW, conv. 92 kW",
      "NPC": 1264797, "LCOE": 0.513, "REN": 100.0,
      "src": "Study/2026-EcoDistrict-Atur/ECO2_results.csv (PV 1000 EUR/kW); "
             "earlier ECO_results.csv: NPC 2.46 MEUR, LCOE 1.00"},
-    {"case": "Eco-district + grid (HOMER, team)", "year": "2026",
+    {"case": "Eco-district + grid (HOMER, team)", "year": "2025",
      "arch": "Hydro 21.1 kW + grid", "NPC": 145039, "LCOE": 0.0473, "REN": 73.0,
      "src": "Study/2026-EcoDistrict-Atur/report_eco3.docx (ECO3+grid row 4); "
             "earlier ECO+grid: NPC 227 850"},
-    {"case": "Break-even grid extension (team)", "year": "2026",
+    {"case": "Break-even grid extension (team)", "year": "2025",
      "arch": "D = (NPC_iso x CRF - P_grid x E) / (C_cap x CRF + C_om)", "NPC": None,
      "LCOE": None, "REN": None, "dist_km": 10.6,
      "src": "BE_eco_district_results.md section 6 (with NPC_iso 2.46 MEUR)"},
-    {"case": "Village + ski net-zero (HOMER, team)", "year": "2030",
-     "arch": "PV 5235 kW, hydro 80.9 kW, conv. 3898 kW, grid", "NPC": 6165654,
-     "LCOE": 0.0476, "REN": 67.8,
-     "src": "Study/2030-RESfull-Thinh/RUN_4_Grid_adjust summary row 1"},
+    {"case": "Full RES off-grid (HOMER, team)", "year": "2030",
+     "arch": "PV 28 882 kW, Li-ion 96 000 kWh, hydro 146 kW, biogas 100 kW, conv. 2 607 kW, eco-district",
+     "NPC": None, "LCOE": None, "REN": 100.0,
+     "text": "CAPEX about 101.8 MEUR (PV 28.9 + battery 72.2 + hydro 0.6 M), O&M about 1.1 MEUR/yr, "
+             "unmet 0.02 %",
+     "src": "pieces jointes/report.docx + FullRES.csv (FullRES_final.homer)"},
 ]
 
 

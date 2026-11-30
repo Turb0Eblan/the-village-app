@@ -118,11 +118,18 @@ class SystemScheme(tk.Canvas):
         self._tr(xs, y_mv - 4, "source")
         self._bus(X(0.035), X(0.105), y_mv + 10)
         self._title(X(0.02), y_mv + 26, "Source", "source", run, "nw")
-        self._txt(X(0.02), y_mv + 42, f"Isc {net['isc']['Q0']:.1f} kA", "source", self.F_XS, INK2, "nw")
+        if S.get("off_grid"):
+            self._txt(X(0.02), y_mv + 42, "EDF open", "source", self.F_XS, BAD, "nw")
+        else:
+            self._txt(X(0.02), y_mv + 42, f"Isc {net['isc']['Q0']:.1f} kA", "source", self.F_XS, INK2, "nw")
 
         # L0
         self._line((X(0.105), y_mv + 10, X(0.17), y_mv + 10, X(0.17), y_mv, X(0.22), y_mv), "L0", run,
                    f"L0 {p['geo.L0_len']:g} km", (X(0.16), y_mv - 4))
+        if S.get("off_grid"):            # Full RES: the EDF connection is open
+            xo = X(0.135)
+            self.create_line(xo - 6, y_mv + 4, xo + 6, y_mv + 16, width=2, fill=BAD, tags="L0")
+            self.create_line(xo - 6, y_mv + 16, xo + 6, y_mv + 4, width=2, fill=BAD, tags="L0")
 
         # village MV bus with T1 and plants
         x1, x2 = X(0.22), X(0.52)
@@ -143,13 +150,13 @@ class SystemScheme(tk.Canvas):
         c = run["ev"]["best"]["case"]
         plants = []
         if c.get("pv"):
-            plants.append(("PV", f"{c['pv']:.0f} kWp", C_PV))
+            plants.append(("PV", f"{c['pv'] / 1000:.0f} MWp" if c["pv"] >= 10000 else f"{c['pv']:.0f} kWp", C_PV))
         if c.get("hydro"):
             plants.append(("G", f"hydro {run['ev']['hydro']['Pr']:.0f} kW", C_HY))
         if c.get("bio"):
             plants.append(("G", f"biogas {c['bio']:.0f} kW", C_BIO))
         if c.get("bat"):
-            plants.append(("B", f"bat {c['bat']:.0f} kWh", C_BAT))
+            plants.append(("B", f"bat {c['bat'] / 1000:.0f} MWh" if c["bat"] >= 10000 else f"bat {c['bat']:.0f} kWh", C_BAT))
         for j, (sym, lab, colr) in enumerate(plants[:3]):
             xp = X(0.37 + 0.065 * j)
             self.create_line(xp, y_mv, xp, y_lv - 34, fill=INK, width=1.4, tags="village")
@@ -203,7 +210,7 @@ class SystemScheme(tk.Canvas):
             from .ui_map import eco_variant
             v = eco_variant(run)
             b = e[v]["best"]
-            lab = b["label"].replace(" + ", ", ")
+            lab = "in Full RES" if e.get("merged") else b["label"].replace(" + ", ", ")
             if v == "grid" and "L2" in net:
                 xl = X(0.50)
                 self._line((xl, y_mv, xl, y_eco, X(0.56), y_eco), "L2", run,
@@ -319,9 +326,11 @@ class DashboardPage:
     def fill_tiles(self, r):
         k, b, ev = r["kpi"], r["ev"]["best"], r["ev"]
         save = ev["base"]["NPC"] - b["NPC"]
-        self.tiles[0].set("Village + ski system NPC", _money(b["NPC"]),
+        self.tiles[0].set("Full RES system NPC" if r["setup"].get("off_grid") else "Village + ski system NPC", _money(b["NPC"]),
                           f"{'saves' if save >= 0 else 'costs'} {_money(abs(save))} vs grid only\n{b['label']}")
+        off = bool(r["setup"].get("off_grid"))
         self.tiles[1].set("Cost of energy (LCOE)", f"{b['LCOE']:.3f} \u20ac/kWh",
+                          f"off-grid, unmet {b['unmet_pct']:.2f} %, curtailed {b['curt'] / 1e6:.1f} GWh" if off else
                           f"EDF {b['tariff']['option']}, subscription {b['P_sub']:.0f} kW")
         nz = b["exp"] >= b["imp"]
         self.tiles[2].set("Renewable share", f"{b['REN']:.1f} %",
@@ -337,7 +346,10 @@ class DashboardPage:
                           f"limit {r['params']['geo.dU_tot_max']:.0f} %, L1 {net['L1']['name']}",
                           GOOD if max(net["dU_village"], net["dU_ski"]) <= r["params"]["geo.dU_tot_max"] else BAD)
         eco = r.get("eco")
-        if eco and eco.get("decision"):
+        if eco and eco.get("merged"):
+            self.tiles[6].set("Eco-district", "in Full RES",
+                              f"{eco['share'] * 100:.1f} % of the load, fed by L2\nshare of NPC {_money(eco['grid']['best']['NPC'])}")
+        elif eco and eco.get("decision"):
             d = eco["decision"]
             best = eco["grid" if d == "grid" else "iso"]["best"]
             self.tiles[6].set("Eco-district", "grid (L2)" if d == "grid" else "stand-alone",
@@ -345,7 +357,7 @@ class DashboardPage:
         elif eco and "iso" in eco:
             self.tiles[6].set("Eco-district", "stand-alone", f"NPC {_money(eco['iso']['best']['NPC'])}")
         else:
-            self.tiles[6].set("Eco-district", "not built", "only from 2026")
+            self.tiles[6].set("Eco-district", "not built", "from 2020")
         fails = [x for x in r["fails"] if x["status"] == "FAIL"]
         warns = [x for x in r["fails"] if x["status"] != "FAIL"]
         nf = len(fails)

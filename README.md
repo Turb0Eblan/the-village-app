@@ -16,8 +16,9 @@ into `~/.venvs/village-dg`), or run `python main.py` in an environment with nump
   equipment; "Open details" opens the single-line diagram, typeset formulas and tables.
   Positions come from the team Google My Map and can be edited in Parameters -> sites / routes.
   Tiles are kept in `data/map_tiles.sqlite`, so places already seen also work offline.
-- **Year** (top): 2010 base → 2015 lift VFD → 2020 EV → 2025 partial RES → 2026 eco-district
-  (project task, default) → 2030 net-zero.
+- **Year** (top): 2010 base (village + ski on the grid) → 2015 lift VFD → 2020 eco-district isolated
+  (+ EV chargers) → 2025 partial RES, eco-district connected by L2 (default) → 2030 Full RES: village,
+  ski and eco-district on one off-grid renewable microgrid (compared with the team's HOMER FullRES).
 - **Parameters**: every input and catalogue (transformers, conductors, ATV66, tariffs, flows…),
   with its source. Double-click to edit, then press **Calculate**.
 - **Setup**: what exists in the chosen year (lift VFD, chargers, RES, eco-district mode…).
