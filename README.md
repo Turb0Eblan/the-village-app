@@ -6,6 +6,10 @@ into `~/.venvs/village-dg`), or run `python main.py` in an environment with nump
 ## Screens
 - **Map**: real map of Autrans (Google map / terrain / satellite, OpenStreetMap, OpenTopoMap) or a
   schematic view. Overview shows source, village, ski resort, eco-district and the MV lines.
+  **Team LV network** (checkbox in the Map bar): in the village view the map shows the team's LV study
+  (`data/lv_coordinates.txt`, from coordinates.txt): 22 transformers of 160 kVA and 533 subscribers, each
+  linked to its transformer and coloured by it. Click one for its subscribers, contracted kVA, loading and
+  longest cable; the village window has the same data in the tab *LV transformers (team study)*.
   The view list also has **Single line diagram**: the team CAD drawing VIL-E-SLD-20-20
   (`data/single_line_diagram.pdf`) with zoom (pinch, wheel, Cmd + scroll, +/-), two-finger scroll or drag
   to move, Fit and Open PDF. Pinch also zooms the real map (needs pyobjc on macOS, installed by the launcher).

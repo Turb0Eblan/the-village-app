@@ -313,6 +313,9 @@ class NodeWindow(tk.Toplevel):
             self.tab_harmonics(run)
         if node == "village":
             self.tab_energy_village(run)
+            from . import lvstudy
+            if lvstudy.load()["trs"]:
+                self.tab_table("LV transformers (team study)", *lvstudy.table(run["params"]["vil.ks"]))
         if node == "eco" and run.get("eco"):
             self.tab_energy_eco(run)
         names = {"L1": ["L1 conductor choice"], "L2": ["L2 conductor choice"],

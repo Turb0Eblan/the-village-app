@@ -547,6 +547,8 @@ class GeoMap:
             self._path([hpos, pos], BLUE if mv else "#555555", 3 if mv else 2,
                        cmd=lambda *_a, i=it: self.page.select("item", node, i))
         if node == "village":
+            if self.page.app.settings.get("lv_study", True):
+                pts += self.draw_lv_study(run)
             self.draw_feeder(run)
         for it in items[1:] + items[:1]:
             if it["key"] not in st:
@@ -562,6 +564,47 @@ class GeoMap:
             self.map.set_marker(la, lo, icon=self._img(icon),
                                 icon_anchor=anc, command=lambda *_a, i=it: self.page.select("item", node, i))
         self.fit(pts, 0.22)
+
+    LV_COLS = ["#1f77b4", "#d62728", "#2ca02c", "#9467bd", "#ff7f0e", "#17becf", "#8c564b", "#e377c2"]
+
+    def draw_lv_study(self, run):
+        """Team LV study: 22 transformers and their subscribers (coordinates.txt)."""
+        from . import lvstudy
+        d = lvstudy.load()
+        if not d["trs"]:
+            return []
+        ks = run["params"]["vil.ks"]
+        summ = {r["id"]: r for r in lvstudy.summary(ks)}
+        trpos = {t["id"]: (t["lat"], t["lon"]) for t in d["trs"]}
+        col = {t["id"]: self.LV_COLS[k % len(self.LV_COLS)] for k, t in enumerate(d["trs"])}
+        dots = {}
+        for c in set(col.values()):
+            im = Image.new("RGBA", (9, 9), (0, 0, 0, 0))
+            ImageDraw.Draw(im).ellipse([1, 1, 7, 7], fill=c, outline="white")
+            dots[c] = self._img(im)
+
+        def info(tid):
+            r = summ[tid]
+            return dict(key="lv_" + tid, kind="sub", status="",
+                        lines=[f"{tid}  {r['Sn']:.0f} kVA (team LV study)",
+                               f"{r['n']} subscribers, contracted {r['kva']:.0f} kVA",
+                               f"x ks {ks:g} = {r['S']:.0f} kVA, loading {r['load']:.0f} %",
+                               f"longest LV cable {r['cable']:.0f} m" + (f", {r['special']}" if r["special"] else ""),
+                               f"position {r['lat']:.5f}, {r['lon']:.5f}"],
+                        els=[])
+        for sb in d["subs"]:
+            if sb["tr"] in trpos:
+                self._path([trpos[sb["tr"]], (sb["lat"], sb["lon"])], col[sb["tr"]], 1,
+                           cmd=lambda *_a, t=sb["tr"]: self.page.select("item", "village", info(t)))
+        for sb in d["subs"]:
+            c = col.get(sb["tr"], "#555555")
+            self.map.set_marker(sb["lat"], sb["lon"], icon=dots[c],
+                                command=lambda *_a, t=sb["tr"]: self.page.select("item", "village", info(t)))
+        for t in d["trs"]:
+            im = label_icon("sub", [t["id"]], "")
+            self.map.set_marker(t["lat"], t["lon"], icon=self._img(im), icon_anchor="w",
+                                command=lambda *_a, i=t["id"]: self.page.select("item", "village", info(i)))
+        return list(trpos.values())
 
     def draw_feeder(self, run):
         p = run["params"]

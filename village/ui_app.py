@@ -221,6 +221,9 @@ class MapPage:
         cb.pack(side="left", padx=4)
         cb.bind("<<ComboboxSelected>>", lambda e: self.change_view())
         ttk.Button(bar, text="Overview", command=self.overview).pack(side="left", padx=4)
+        self.v_lv = tk.BooleanVar(value=app.settings.get("lv_study", True))
+        ttk.Checkbutton(bar, text="Team LV network", variable=self.v_lv,
+                        command=self.toggle_lv).pack(side="left", padx=4)
         self.hint = ttk.Label(bar, text="Click a block or a line: the map zooms in and shows the equipment.",
                               foreground=GREY)
         self.hint.pack(side="left", padx=8)
@@ -255,6 +258,11 @@ class MapPage:
                                          "or a line on the map.", "g")], None)
 
     # ---------------------------------------------------------- views
+    def toggle_lv(self):
+        self.app.settings["lv_study"] = self.v_lv.get()
+        if self.view is self.geo and self.geo and self.geo.mode == "village":
+            self.geo.open_node("village")
+
     def change_view(self, redraw=True):
         v = self.view_var.get()
         self.app.settings["map_view"] = v
