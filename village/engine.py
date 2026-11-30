@@ -62,7 +62,7 @@ def run(p, setup, progress=None, label=None):
     k["Ski peak (kW)"] = round(float(prof.ski_P.max()), 1)
     k["Village energy (MWh/yr)"] = round(float(prof.vil_P.sum()) / 1000, 1)
     k["Ski energy (MWh/yr)"] = round(float(prof.ski_P.sum()) / 1000, 1)
-    k["T1 village"] = f"{net['trv']['count']} x {net['trv']['row']['Sn_kVA']} kVA"
+    k["Village transformers"] = f"{net['trv']['count']} x {net['trv']['row']['Sn_kVA']} kVA"
     k["T2 ski"] = " + ".join(f"{t['row']['Sn_kVA']}" for _, t in net["ski_trs"]) + " kVA"
     k["L1 conductor"] = f"{net['L1']['name']} ({net['L1']['type']})"
     k["dU to village LV (%)"] = round(net["dU_village"], 2)
@@ -70,7 +70,12 @@ def run(p, setup, progress=None, label=None):
     k["Isc village MV Q1 (kA)"] = round(net["isc"]["Q1"], 2)
     k["Isc ski LV Q4 (kA)"] = round(net["isc"]["Q4"], 2)
     fd = net["feeder"]
-    k["LV feeder F1"] = f"{fd['cable']['name']}, {fd['L']:.0f} m, dU {fd['cable']['dU']:.2f} %"
+    if fd.get("team"):
+        k["Village MV cables"] = f"{net['vil_team']['mv']['c']['name']}, {net['vil_team']['L_mv']:.2f} km"
+        k["LV network (worst TR)"] = (f"{fd['worst']}: {fd['cable']['name']}, {fd['L']:.0f} m, "
+                                      f"dU {fd['cable']['dU']:.2f} % (total {fd['cable']['dU_tot']:.2f} %)")
+    else:
+        k["LV feeder F1"] = f"{fd['cable']['name']}, {fd['L']:.0f} m, dU {fd['cable']['dU']:.2f} %"
     h = net.get("harm")
     k["THDv ski LV after filter (%)"] = round(h["thd_v1"], 2) if h else "-"
     k["Filter (kvar)"] = h["Q_filter"] if h else "-"

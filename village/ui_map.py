@@ -221,7 +221,7 @@ def node_card_lines(run, node):
     if node == "source":
         return [f"S_sc {p['grid.Ssc']:.0f} MVA", f"Isc Q0 {net['isc']['Q0']:.2f} kA"]
     if node == "village":
-        out = [f"T1 {k['T1 village']}", f"peak {k['Village peak (kW)']} kW"]
+        out = [f"{'TR' if run['net'].get('vil_team') else 'T1'} {k['Village transformers']}", f"peak {k['Village peak (kW)']} kW"]
         if S["ev_village"]:
             out.append(f"EV {p['vil.ev_fast']:.0f} + {p['vil.ev_dual']:.0f} kW")
         if S["vil_res"]:
@@ -264,7 +264,7 @@ def compact_lines(run, node):
     if node == "source":
         return [f"Isc Q0 {net['isc']['Q0']:.2f} kA"]
     if node == "village":
-        out = [f"T1 {k['T1 village']}, peak {k['Village peak (kW)']:.0f} kW"]
+        out = [f"{'TR' if run['net'].get('vil_team') else 'T1'} {k['Village transformers']}, peak {k['Village peak (kW)']:.0f} kW"]
         if S["vil_res"]:
             out.append(f"{k['Village DG system']} ({k['Village renewable (%)']:.0f} % RES)")
         return out
@@ -347,7 +347,11 @@ def node_items(run, node):
     elif node == "village":
         sub = find(lambda e: e["name"].startswith("T1") or e["name"] in ("CB Q1", "CB Q2", "CB F1 feeder breaker"))
         t1 = by.get(next((n for n in by if n.startswith("T1")), ""), {})
-        add("vil_sub", "sub", ["Village substation", f"T1 {t1.get('rating', '')}"], sub)
+        if run["net"].get("vil_team"):
+            sub += find(lambda e: e["kind"] in ("MV cable", "LV cable"))
+            add("vil_sub", "sub", ["Village MV station", f"feeds {t1.get('rating', '')} by MV cables"], sub)
+        else:
+            add("vil_sub", "sub", ["Village substation", f"T1 {t1.get('rating', '')}"], sub)
         add("vil_c1", "load", ["Cluster 1", f"{p['vil.n6']} x 6 kVA"], [])
         add("vil_c2", "load", ["Cluster 2", f"{p['vil.n9']} x 9 kVA"], [])
         add("vil_c3", "load", ["Cluster 3", f"{p['vil.n12']} x 12 kVA"], [])
@@ -549,7 +553,8 @@ class GeoMap:
         if node == "village":
             if self.page.app.settings.get("lv_study", True):
                 pts += self.draw_lv_study(run)
-            self.draw_feeder(run)
+            if not run["net"].get("vil_team"):
+                self.draw_feeder(run)
         for it in items[1:] + items[:1]:
             if it["key"] not in st:
                 continue
@@ -583,8 +588,28 @@ class GeoMap:
             ImageDraw.Draw(im).ellipse([1, 1, 7, 7], fill=c, outline="white")
             dots[c] = self._img(im)
 
+        vt = run["net"].get("vil_team")
+        calc = {x["id"]: x for x in vt["trd"]} if vt else {}
+        if vt:   # MV cable tree from the village MV bus (calculated layout)
+            mvi = dict(key="lv_mv", kind="sub", status="" if vt["mv"]["feasible"] else "FAIL",
+                       lines=[f"Village MV cables {vt['mv']['c']['name']}", f"{vt['L_mv']:.2f} km, {len(vt['segs'])} segments",
+                              f"I max {vt['mv']['I']:.0f} A, dU max {vt['mv']['dmax']:.3f} %"], els=[])
+            for sg in vt["segs"]:
+                self._path([sg["a"], sg["b"]], BLUE, 3, cmd=lambda *_a: self.page.select("item", "village", mvi))
+
         def info(tid):
             r = summ[tid]
+            x = calc.get(tid)
+            if x:
+                cb = x["brk"]
+                return dict(key="lv_" + tid, kind="sub", status="" if x["feasible"] else "FAIL", els=[],
+                            lines=[f"{tid}  {x['row']['Sn_kVA']} kVA  -  {x['N']} connections",
+                                   f"S = max(curve {x['S_pk']:.0f}, ks {x['S_ks']:.0f}) = {x['S_des']:.0f} kVA, "
+                                   f"loading {x['load'] * 100:.0f} %",
+                                   f"Isc MV {x['Isc_mv']:.2f} kA, LV {x['Isc_lv']:.2f} kA, dU to LV bus {x['dU_bus']:.2f} %",
+                                   f"LV {x['cable']['name']}, L max {x['cab_max']:.0f} m, dU {x['cable']['dU']:.2f} % "
+                                   f"(total {x['cable']['dU_tot']:.2f} %)",
+                                   f"feeder CB {cb['model']} {cb['In_A']} A / {cb['Icu_kA']} kA" if cb else "feeder CB: none"])
             return dict(key="lv_" + tid, kind="sub", status="",
                         lines=[f"{tid}  {r['Sn']:.0f} kVA (team LV study)",
                                f"{r['n']} subscribers, contracted {r['kva']:.0f} kVA",

@@ -8,8 +8,17 @@ into `~/.venvs/village-dg`), or run `python main.py` in an environment with nump
   schematic view. Overview shows source, village, ski resort, eco-district and the MV lines.
   **Team LV network** (checkbox in the Map bar): in the village view the map shows the team's LV study
   (`data/lv_coordinates.txt`, from coordinates.txt): 22 transformers of 160 kVA and 533 subscribers, each
-  linked to its transformer and coloured by it. Click one for its subscribers, contracted kVA, loading and
-  longest cable; the village window has the same data in the tab *LV transformers (team study)*.
+  linked to its transformer and coloured by it, plus the calculated 20 kV cable tree. Click a transformer
+  for its loading, short-circuit currents, voltage drop, LV cable and feeder breaker.
+- **Village network calculation** follows this layout (parameter `geo.vil_layout` = team; "single" gives
+  back the old 1 x T1 + feeder F1 model):
+  each transformer gets the village curve in proportion to its contracted kVA (EV curve on T06), and is
+  sized on max(curve peak, contracts x (a + b/sqrt N)); the 20 kV cables form the shortest tree (Prim)
+  from the village MV bus through the 22 substations, length = straight distance x 1.2; one cable
+  section is chosen for the tree (current, thermal short-circuit, voltage drop, capitalised cost);
+  for every transformer: Isc at MV and LV, drop to the LV bus, LV cable on 4 feeders (Silec k_V drop to
+  the load centre = mean cable length, Ik1 at the farthest subscriber, breaker sensitivity) and the
+  feeder breaker. Tabs *Village transformers (team study)* and *Village MV cable choice*.
   The view list also has **Single line diagram**: the team CAD drawing VIL-E-SLD-20-20
   (`data/single_line_diagram.pdf`) with zoom (pinch, wheel, Cmd + scroll, +/-), two-finger scroll or drag
   to move, Fit and Open PDF. Pinch also zooms the real map (needs pyobjc on macOS, installed by the launcher).
@@ -64,3 +73,9 @@ Data: `data/` (8760 h load curves in kW and weather).
 The LV feeder F1 follows the real streets (La Côte, Le Cornet), and its 24 houses are the real buildings closest to the road. Both come from OpenStreetMap (© OpenStreetMap contributors, ODbL) and are stored in Parameters → routes / lvf_houses.
 
 The voltage drop uses the real distance of each house along the street. When the best system uses the largest size in a search list, the optimiser now tests 1.5× and 2× that size itself, and only warns if a larger size really is cheaper.
+
+## Folders
+
+- `village/` - the application code
+- `data/` - files the app reads (load curves, `lv_coordinates.txt` = team LV layout, map tiles cache)
+- `sources/` - team HOMER results and study notes used as references (see `sources/README.md`)

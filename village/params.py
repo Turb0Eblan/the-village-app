@@ -13,7 +13,7 @@ SUBJ = "Subject PDF (BE-village 26-27)"
 COSTS = "Tarifs/Costs.html (teacher)"
 TEAM_TH = "Tuan_Hung Deliverable.xlsx"
 TEAM_DUY = "Duy - HOMER Economic Data.docx"
-TEAM_ECO = "BE_eco_district_results.md"
+TEAM_ECO = "sources/eco_district/BE_eco_district_results.md"
 ASSUMED = "assumption (editable)"
 
 
@@ -44,10 +44,16 @@ SECTIONS = [
         P("t_fault", "Fault clearing time (cable thermal check)", 0.5, "s"),
         P("k_cable", "k factor Al XLPE cable", 94.0, "A.s^0.5/mm2", "IEC 60949"),
         P("k_ohl", "k factor bare Almelec conductor", 85.0, "A.s^0.5/mm2", ASSUMED),
-        P("n_vil_tr", "Number of MV/LV substations in village", 1, "-", TEAM_TH + " (1 x T1)"),
+        P("vil_layout", "Village network: team (22 x 160 kVA, coordinates.txt) or single (1 x T1 + feeder F1)",
+          "team", "", "team LV study, data/lv_coordinates.txt"),
+        P("mv_detour", "Village MV cable route / straight distance", 1.2, "-", ASSUMED + ", streets not straight"),
+        P("n_vil_tr", "Number of T1 in the 'single' layout", 1, "-", TEAM_TH + " (1 x T1)"),
         P("lv_radius", "Max LV feeder length (info)", 250.0, "m", "lecture"),
         P("len_from_map", "Take L1 / L2 lengths from the map routes (1 = yes)", 0, "-"),
         P("route_factor", "Route length / map polyline length", 1.0, "-"),
+    ]),
+    ("lvs", "Village LV network (team study)", [
+        P("n_feed", "Outgoing LV feeders per transformer", 4, "-", ASSUMED + " (compact 160 kVA substation, 4 outputs)"),
     ]),
     ("lvf", "LV feeder example (village, cluster 2 road)", [
         P("n_house", "Houses on the feeder", 24, "-", "lecture: show one road, one feeder"),
@@ -471,22 +477,22 @@ HOMER_REF = [
     {"case": "Eco-district isolated (HOMER, team)", "year": "2020",
      "arch": "PV 121 kW, 1 MWh Li-ion, hydro 21.1 kW, conv. 92 kW",
      "NPC": 1264797, "LCOE": 0.513, "REN": 100.0,
-     "src": "Study/2026-EcoDistrict-Atur/ECO2_results.csv (PV 1000 EUR/kW); "
+     "src": "sources/eco_district/ECO2_results.csv (PV 1000 EUR/kW); "
             "earlier ECO_results.csv: NPC 2.46 MEUR, LCOE 1.00"},
     {"case": "Eco-district + grid (HOMER, team)", "year": "2025",
      "arch": "Hydro 21.1 kW + grid", "NPC": 145039, "LCOE": 0.0473, "REN": 73.0,
-     "src": "Study/2026-EcoDistrict-Atur/report_eco3.docx (ECO3+grid row 4); "
+     "src": "sources/eco_district/report_eco3.docx (ECO3+grid row 4); "
             "earlier ECO+grid: NPC 227 850"},
     {"case": "Break-even grid extension (team)", "year": "2025",
      "arch": "D = (NPC_iso x CRF - P_grid x E) / (C_cap x CRF + C_om)", "NPC": None,
      "LCOE": None, "REN": None, "dist_km": 10.6,
-     "src": "BE_eco_district_results.md section 6 (with NPC_iso 2.46 MEUR)"},
+     "src": "sources/eco_district/BE_eco_district_results.md section 6 (with NPC_iso 2.46 MEUR)"},
     {"case": "Full RES off-grid (HOMER, team)", "year": "2030",
      "arch": "PV 28 882 kW, Li-ion 96 000 kWh, hydro 146 kW, biogas 100 kW, conv. 2 607 kW, eco-district",
      "NPC": None, "LCOE": None, "REN": 100.0,
      "text": "CAPEX about 101.8 MEUR (PV 28.9 + battery 72.2 + hydro 0.6 M), O&M about 1.1 MEUR/yr, "
              "unmet 0.02 %",
-     "src": "pieces jointes/report.docx + FullRES.csv (FullRES_final.homer)"},
+     "src": "sources/full_res/FullRES_report.docx + FullRES.csv (FullRES_final.homer)"},
 ]
 
 

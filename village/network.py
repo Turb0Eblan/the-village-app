@@ -466,44 +466,62 @@ def run_network(p, S, prof, log, export_kw=None, dg=None):
     sub_v, sub_s, sub_e = prof.subscribed(p)
     log.add(T, "Subscribed power (cross-check)", "sum of contracts", sub_v, "kVA",
             note=f"x ks {p['vil.ks']} = {sub_v * p['vil.ks']:.0f} kVA; measured peak used for sizing")
-    nv = max(1, int(p["geo.n_vil_tr"]))
-    trv = choose_tr(T, "T1 village", prof.vil_P, prof.vil_Q, p, log, i, n, count=nv)
-    RT, XT, _ = tr_RX(trv["row"], Ulv)
     r2 = (Ulv / U) ** 2
-    I2 = log.add(T, "Isc at Q2 (village LV bus)", "Z = (Z_s + Z_L0)(U_lv/U_mv)^2 + Z_T1",
-                 isc_kA(c_max, Ulv, R1 * r2 + RT, X1 * r2 + XT), "kA")
-    net["isc"]["Q2"] = I2
-    kv = trv["k"]
-    dUT = (prof.vil_P[kv] * 1e3 * RT / nv + prof.vil_Q[kv] * 1e3 * XT / nv) / (Ulv * 1e3) ** 2 * 100
-    dU_v = L0["dU"] + dUT
-    log.add(T, "Voltage drop T1 at village peak", "dU% = (P R_T + Q X_T)/U_lv^2", dUT, "%")
-    log.add(T, "Total drop source -> village LV bus", "dU_L0 + dU_T1", dU_v, "%",
-            status=ok(dU_v <= p["geo.dU_tot_max"]), note="LV feeders not included")
-    elem("village", f"T1 x{nv}", "transformer 20/0.4 kV", f"{nv} x {trv['row'].get('model', trv['row']['Sn_kVA'])}",
-         f"loading {trv['loading'] * 100:.0f} %, uk {trv['row']['uk_pct']} %", "OK")
-    elem("village", "Residential / commercial", "load", f"{sub_v:.0f} kVA subscribed",
-         f"{p['vil.n6']}x6 + {p['vil.n9']}x9 + {p['vil.n12']}x12 kVA, municipal 36, sawmill 36")
-    if S["ev_village"]:
-        elem("village", "EV chargers", "load (non-linear)",
-             f"{p['vil.ev_fast']:.0f} kW fast + {p['vil.ev_dual']:.0f} kW dual",
-             f"peak {prof.vil_ev.max():.0f} kW in curve")
-    net["trv"] = trv
-    net["dU_village"] = dU_v
-    fd = lv_feeder(p, log, Ulv, R1 * r2 + RT, X1 * r2 + XT, I2, dU_v)
-    net["feeder"] = fd
-    net["tables"]["LV feeder cable choice"] = fd["table"]
-    c, b = fd["cable"], fd["breaker"]
-    elem("village", "LV feeder F1 (cluster 2 road)", "LV cable", f"{c['name']}, {fd['L']:.0f} m",
-         f"{fd['N']} houses, I {fd['I']:.0f} A, dU {c['dU']:.2f} %, Isc end {c['Ik1']:.2f} kA", ok(c["feasible"]))
-    elem("village", "CB F1 feeder breaker", "circuit breaker",
-         f"{b['model']}  {b['In_A']} A / {b['Icu_kA']} kA" if b else "none in catalogue",
-         f"Ir {fd['Ir']:.0f} A, Isd <= {c['Isd_max']:.0f} A", "OK" if b else "FAIL")
-    elem("village", "House connection", "service", f"branch breaker {fd['house_A']} A",
-         f"{p['lvf.kva']:.0f} kVA, {fd['house_ph']}, 500 mA differential")
-    cost("village", f"T1 {nv} x {trv['row']['Sn_kVA']} kVA", "20 kEUR/MVA x Sn", trv["capex"], new=False)
-    cost("village", "Village MV substation", "20 k + 1 CB + units",
-         p["cost.sub_base"] + p["cost.sub_cb"] * (1 + nv) + p["cost.sub_unit"] * (2 + nv + (1 if eco_grid else 0)),
-         new=False)
+    team = str(p["geo.vil_layout"]).strip().lower().startswith("team")
+    if team:
+        from . import lvstudy
+        team = bool(lvstudy.load()["trs"])
+    if team:
+        vt = village_team(p, S, prof, log, R1, X1, L0["dU"], I1, i, n, elem, cost)
+        trv, I2, dU_v, fd = vt["trv"], vt["I2"], vt["dU_v"], vt["feeder"]
+        net["isc"]["Q2"] = I2
+        net["trv"], net["dU_village"], net["feeder"], net["vil_team"] = trv, dU_v, fd, vt
+        net["tables"]["Village transformers (team study)"] = fd["table"]
+        net["tables"]["Village MV cable choice"] = vt["mv_table"]
+        log.add(T, "Total drop source -> worst village LV bus", "dU_L0 + dU_MV + dU_T", dU_v, "%",
+                status=ok(dU_v <= p["geo.dU_tot_max"]))
+        elem("village", "Residential / commercial", "load", f"{sub_v:.0f} kVA subscribed",
+             f"{p['vil.n6']}x6 + {p['vil.n9']}x9 + {p['vil.n12']}x12 kVA, municipal 36, sawmill 36")
+        nv = trv["count"]
+    else:
+        nv = max(1, int(p["geo.n_vil_tr"]))
+        trv = choose_tr(T, "T1 village", prof.vil_P, prof.vil_Q, p, log, i, n, count=nv)
+        RT, XT, _ = tr_RX(trv["row"], Ulv)
+        r2 = (Ulv / U) ** 2
+        I2 = log.add(T, "Isc at Q2 (village LV bus)", "Z = (Z_s + Z_L0)(U_lv/U_mv)^2 + Z_T1",
+                     isc_kA(c_max, Ulv, R1 * r2 + RT, X1 * r2 + XT), "kA")
+        net["isc"]["Q2"] = I2
+        kv = trv["k"]
+        dUT = (prof.vil_P[kv] * 1e3 * RT / nv + prof.vil_Q[kv] * 1e3 * XT / nv) / (Ulv * 1e3) ** 2 * 100
+        dU_v = L0["dU"] + dUT
+        log.add(T, "Voltage drop T1 at village peak", "dU% = (P R_T + Q X_T)/U_lv^2", dUT, "%")
+        log.add(T, "Total drop source -> village LV bus", "dU_L0 + dU_T1", dU_v, "%",
+                status=ok(dU_v <= p["geo.dU_tot_max"]), note="LV feeders not included")
+        elem("village", f"T1 x{nv}", "transformer 20/0.4 kV", f"{nv} x {trv['row'].get('model', trv['row']['Sn_kVA'])}",
+             f"loading {trv['loading'] * 100:.0f} %, uk {trv['row']['uk_pct']} %", "OK")
+        elem("village", "Residential / commercial", "load", f"{sub_v:.0f} kVA subscribed",
+             f"{p['vil.n6']}x6 + {p['vil.n9']}x9 + {p['vil.n12']}x12 kVA, municipal 36, sawmill 36")
+        if S["ev_village"]:
+            elem("village", "EV chargers", "load (non-linear)",
+                 f"{p['vil.ev_fast']:.0f} kW fast + {p['vil.ev_dual']:.0f} kW dual",
+                 f"peak {prof.vil_ev.max():.0f} kW in curve")
+        net["trv"] = trv
+        net["dU_village"] = dU_v
+        fd = lv_feeder(p, log, Ulv, R1 * r2 + RT, X1 * r2 + XT, I2, dU_v)
+        net["feeder"] = fd
+        net["tables"]["LV feeder cable choice"] = fd["table"]
+        c, b = fd["cable"], fd["breaker"]
+        elem("village", "LV feeder F1 (cluster 2 road)", "LV cable", f"{c['name']}, {fd['L']:.0f} m",
+             f"{fd['N']} houses, I {fd['I']:.0f} A, dU {c['dU']:.2f} %, Isc end {c['Ik1']:.2f} kA", ok(c["feasible"]))
+        elem("village", "CB F1 feeder breaker", "circuit breaker",
+             f"{b['model']}  {b['In_A']} A / {b['Icu_kA']} kA" if b else "none in catalogue",
+             f"Ir {fd['Ir']:.0f} A, Isd <= {c['Isd_max']:.0f} A", "OK" if b else "FAIL")
+        elem("village", "House connection", "service", f"branch breaker {fd['house_A']} A",
+             f"{p['lvf.kva']:.0f} kVA, {fd['house_ph']}, 500 mA differential")
+        cost("village", f"T1 {nv} x {trv['row']['Sn_kVA']} kVA", "20 kEUR/MVA x Sn", trv["capex"], new=False)
+        cost("village", "Village MV substation", "20 k + 1 CB + units",
+             p["cost.sub_base"] + p["cost.sub_cb"] * (1 + nv) + p["cost.sub_unit"] * (2 + nv + (1 if eco_grid else 0)),
+             new=False)
 
     # ---------------- DG step-up transformers (village renewables at MV)
     if dg:
@@ -667,6 +685,7 @@ def run_network(p, S, prof, log, export_kw=None, dg=None):
         T = "eco"
         tre = choose_tr(T, "T3 eco-district", prof.eco_P, prof.eco_Q, p, log, i, n)
         RT3, XT3, _ = tr_RX(tre["row"], Ulv)
+        r2 = (Ulv / U) ** 2
         net["isc"]["Q6"] = log.add(T, "Isc at Q6 (eco LV bus)", "Z = Z_Q5 (U_lv/U_mv)^2 + Z_T3",
                                    isc_kA(c_max, Ulv, R5 * r2 + RT3, X5 * r2 + XT3), "kA")
         sub = p["cost.sub_base"] + p["cost.sub_cb"] * 2 + p["cost.sub_unit"] * 2
@@ -812,3 +831,277 @@ def lv_feeder(p, log, Ulv, R_up, X_up, Isc_bus, dU_up):
                "chosen" if r is best else ("ok" if r["feasible"] else "fail")] for r in res])
     return dict(N=N, L=L, ks=ks, S=S, I=I, Ir=Ides, cable=best, breaker=brk, table=table,
                 house_A=hA, house_ph="3-phase" if three else "single phase")
+
+
+# ------------------------------------------------ village: team LV study
+def village_team(p, S, prof, log, R1, X1, dU_L0, I1, i, n, elem, cost):
+    """Village network as in the team study (coordinates.txt): N MV/LV
+    transformers fed from the village MV bus by 20 kV underground cables, and
+    the LV cables to every subscriber.
+
+    Steps
+    1. each subscriber belongs to a transformer (file); the village curve is
+       split between transformers by contracted kVA, the EV curve goes to the
+       transformer that feeds the chargers;
+    2. transformer peak = max of its hourly curve, cross-checked with
+       contracts x ks(N) = a + b / sqrt(N) for small groups (larger one is used);
+    3. MV cables: shortest tree (Prim) from the village MV bus through all
+       transformers, length = straight distance x detour factor; segment power
+       = sum of the transformers downstream; one cable section for the whole
+       tree (cheapest that passes current, thermal and voltage-drop checks);
+    4. LV: n feeders per transformer, current I_TR / n, drop to the load
+       centre L_eq = mean cable length of the subscribers (file), Ik1 at the
+       farthest subscriber, cable = cheapest passing all checks.
+    """
+    from . import lvstudy
+    from .geo import dist_km, sites
+    T = "village"
+    U, Ulv = p["grid.U_mv"], p["grid.U_lv"]
+    Uv, Ulv_v = U * 1e3, Ulv * 1e3
+    c_max, c_min = p["grid.c_max"], p["grid.c_min"]
+    d = lvstudy.load()
+    trs, subs = d["trs"], d["subs"]
+    ids = [t["id"] for t in trs]
+    by = {t: [s for s in subs if s["tr"] == t] for t in ids}
+    log.head(T, f"Village network - team LV study ({len(trs)} MV/LV transformers, {len(subs)} connections)")
+    log.add(T, "Source of the layout", "coordinates.txt (team)", len(trs), "transformers",
+            note=f"{len(subs)} connections, positions EPSG:2154 + WGS84, LV cable length per connection")
+
+    # 1. hourly curve of each transformer
+    ev = prof.vil_ev if S["ev_village"] else 0 * prof.vil_P
+    base_P = prof.vil_P - ev
+    base_Q = prof.vil_Q - ev * math.tan(math.acos(p["vil.ev_pf"]))
+    ev_tr = next((s["tr"] for s in subs if s["type"] == "EV charging"), None)
+    kva = {t: sum(s["kVA"] for s in by[t] if s["type"] != "EV charging") for t in ids}
+    tot = sum(kva.values())
+    share = {t: kva[t] / tot for t in ids}
+    curves = {}
+    for t in ids:
+        P_t = base_P * share[t] + (ev if t == ev_tr else 0)
+        Q_t = base_Q * share[t] + (ev * math.tan(math.acos(p["vil.ev_pf"])) if t == ev_tr else 0)
+        curves[t] = (P_t, Q_t)
+    log.add(T, "Load of each transformer", "P_i(t) = P_vil,no EV(t) x kVA_i / sum kVA  (+ EV curve on "
+            f"{ev_tr})", None, note=f"sum of contracts without EV = {tot:.0f} kVA")
+
+    # 2. transformers
+    rows_tr = sorted(p.table("transformers"), key=lambda r: r["Sn_kVA"])
+    a, b = p["lvf.ks_a"], p["lvf.ks_b"]
+    trd = []
+    for t in trs:
+        tid = t["id"]
+        P_t, Q_t = curves[tid]
+        k, S_pk, P_pk, Q_pk = peak(P_t, Q_t)
+        N = len(by[tid])
+        ks = min(1.0, a + b / math.sqrt(max(N, 1)))
+        S_ks = sum(s["kVA"] for s in by[tid]) * ks
+        S_des = max(S_pk, S_ks)
+        row = next((r for r in rows_tr if r["Sn_kVA"] == t["kVA"]), None) or \
+            next((r for r in rows_tr if r["Sn_kVA"] >= S_des / (p["geo.tr_max_load"] / 100)), rows_tr[-1])
+        RT, XT, _ = tr_RX(row, Ulv)
+        trd.append(dict(id=tid, pos=(t["lat"], t["lon"]), row=row, N=N, S_pk=S_pk, S_ks=S_ks, S_des=S_des,
+                        ks=ks, load=S_des / row["Sn_kVA"], RT=RT, XT=XT, P=P_t, Q=Q_t,
+                        loss=tr_losses_kwh(row, np.hypot(P_t, Q_t)),
+                        cab_max=max((s["cable_m"] for s in by[tid]), default=0.0),
+                        cab_mean=(sum(s["cable_m"] for s in by[tid]) / N) if N else 0.0))
+    log.add(T, "Transformer design power", "S_i = max( max_t S_i(t) ,  sum contracts_i x (a + b / sqrt N_i) )",
+            None, note=f"a = {a}, b = {b}; the curve gives the share of the village peak, the ks formula covers "
+                       "small groups where fewer houses coincide less")
+    worst = max(trd, key=lambda x: x["load"])
+    log.add(T, "Most loaded transformer", f"{worst['id']}: S = {worst['S_des']:.1f} kVA / "
+            f"{worst['row']['Sn_kVA']} kVA", worst["load"] * 100, "%",
+            status=ok(worst["load"] <= p["geo.tr_max_load"] / 100))
+    loss_tr = sum(x["loss"] for x in trd)
+    log.add(T, "Transformer losses (all)", "E = sum (P0 x 8760 + Pk x sum_t (S_i(t)/Sn)^2)", loss_tr, "kWh/yr")
+
+    # 3. MV tree (Prim) from the village MV bus
+    root = sites(p)["vil_sub"]["pos"]
+    det = p["geo.mv_detour"]
+    nodes = [("BUS", root)] + [(x["id"], x["pos"]) for x in trd]
+    inside = {"BUS"}
+    parent, seg_km = {}, {}
+    while len(inside) < len(nodes):
+        best = None
+        for u, pu in nodes:
+            if u not in inside:
+                continue
+            for v, pv in nodes:
+                if v in inside:
+                    continue
+                dkm = dist_km(pu, pv)
+                if best is None or dkm < best[0]:
+                    best = (dkm, u, v)
+        dkm, u, v = best
+        inside.add(v)
+        parent[v] = u
+        seg_km[v] = dkm * det
+    posd = dict(nodes)
+    children = {u: [v for v in parent if parent[v] == u] for u, _ in nodes}
+
+    def downstream(v):
+        out = [v]
+        for c in children[v]:
+            out += downstream(c)
+        return out
+    trmap = {x["id"]: x for x in trd}
+    segs = []
+    for v in parent:
+        dn = downstream(v)
+        Pseg = sum(trmap[t]["P"] for t in dn)
+        Qseg = sum(trmap[t]["Q"] for t in dn)
+        segs.append(dict(to=v, frm=parent[v], km=seg_km[v], P=Pseg, Q=Qseg, dn=dn))
+    L_mv = sum(s["km"] for s in segs)
+    kv = int(np.argmax(np.hypot(prof.vil_P, prof.vil_Q)))           # village peak hour
+    log.add(T, "MV cable tree", "Prim: connect the nearest transformer each time; L = d_haversine x detour",
+            L_mv, "km", note=f"{len(segs)} segments, detour factor {det}, root = village MV bus")
+    cands = [c for c in p.table("conductors") if c["type"] == "UG"]
+    res = []
+    for c in cands:
+        dU = {"BUS": 0.0}
+        R_to, X_to = {"BUS": 0.0}, {"BUS": 0.0}
+        order = sorted(parent, key=lambda v: len(path_to(v, parent)))
+        ok_I = ok_th = True
+        I_max = 0.0
+        loss = 0.0
+        for v in order:
+            sg = next(s for s in segs if s["to"] == v)
+            R, X = c["R_ohm_km"] * sg["km"], c["X_ohm_km"] * sg["km"]
+            R_to[v], X_to[v] = R_to[sg["frm"]] + R, X_to[sg["frm"]] + X
+            dU[v] = dU[sg["frm"]] + (sg["P"][kv] * 1e3 * R + sg["Q"][kv] * 1e3 * X) / Uv ** 2 * 100
+            Ipk = float(np.max(np.hypot(sg["P"], sg["Q"]))) * 1e3 / (SQ3 * Uv) * p["geo.line_margin"]
+            I_max = max(I_max, Ipk)
+            loss += float(np.sum((np.hypot(sg["P"], sg["Q"]) * 1e3) ** 2 / Uv ** 2 * R)) / 1000
+        S_th = I1 * 1e3 * math.sqrt(p["geo.t_fault"]) / p["geo.k_cable"]
+        dmax = max(dU.values())
+        capex = (c["eur_m"] + p["cost.cable_lay"]) * L_mv * 1000
+        cap = capex + (loss * p["cost.loss_price"] + p["cost.net_om"] / 100 * capex) * pwf(i, n)
+        f = dict(c=c, dU=dU, R_to=R_to, X_to=X_to, I=I_max, S_th=S_th, dmax=dmax, loss=loss, capex=capex,
+                 cap=cap, ok_I=I_max <= c["Imax_A"], ok_th=c["S_mm2"] >= S_th,
+                 ok_dU=dU_L0 + dmax <= p["geo.dU_mv_max"])
+        f["feasible"] = f["ok_I"] and f["ok_th"] and f["ok_dU"]
+        res.append(f)
+    feas = [r for r in res if r["feasible"]]
+    mv = min(feas, key=lambda r: r["cap"]) if feas else max(res, key=lambda r: r["c"]["S_mm2"])
+    log.add(T, "MV cable checks", "I = S_seg,peak / (sqrt3 U) x margin <= Imax;  S >= Isc_Q1 sqrt(t) / k;  "
+            "dU_L0 + sum (P R + Q X) / U^2 <= dU_MV,max", None,
+            note=f"Isc at the village MV bus {I1:.2f} kA, t = {p['geo.t_fault']} s, segment P and Q at the "
+                 "village peak hour for the drop")
+    for r in res:
+        st = "chosen" if r is mv else ("OK" if r["feasible"] else "FAIL " + ",".join(
+            x for x, fl in (("I", r["ok_I"]), ("Isc", r["ok_th"]), ("dU", r["ok_dU"])) if not fl))
+        log.add(T, f"  {r['c']['name']} (UG)", f"I {r['I']:.1f}/{r['c']['Imax_A']} A | S {r['c']['S_mm2']}>="
+                f"{r['S_th']:.1f} mm2 | dU max {r['dmax']:.3f} % | loss {r['loss']:.0f} kWh/yr | "
+                f"CAPEX {r['capex']:,.0f}", r["cap"], "EUR", status=st)
+
+    # 4. per transformer: Isc, drop, LV feeders
+    r2 = (Ulv / U) ** 2
+    nf = max(1, int(p["lvs.n_feed"]))
+    lvc = [c for c in p.table("lv_cables") if p["lvf.type"] in ("auto", c["type"])] or p.table("lv_cables")
+    rho, xk = p["lvf.rho"], p["lvf.x_km"]
+    U0 = Ulv_v / SQ3
+    rows_out, lv_cost, worst_f = [], 0.0, None
+    I2max = 0.0
+    for x in trd:
+        Rm, Xm = R1 + mv["R_to"][x["id"]], X1 + mv["X_to"][x["id"]]
+        x["Isc_mv"] = isc_kA(c_max, U, Rm, Xm)
+        Rl, Xl = Rm * r2 + x["RT"], Xm * r2 + x["XT"]
+        x["Isc_lv"] = isc_kA(c_max, Ulv, Rl, Xl)
+        I2max = max(I2max, x["Isc_lv"])
+        x["dU_mv"] = mv["dU"][x["id"]]
+        x["dU_T"] = (x["P"][kv] * 1e3 * x["RT"] + x["Q"][kv] * 1e3 * x["XT"]) / Ulv_v ** 2 * 100
+        x["dU_bus"] = dU_L0 + x["dU_mv"] + x["dU_T"]
+        # LV feeders
+        I_tr = x["S_des"] * 1e3 / (SQ3 * Ulv_v)
+        I_f = I_tr / nf
+        Ides = I_f * p["geo.line_margin"]
+        Lm, Leq = x["cab_max"], x["cab_mean"]
+        opts = []
+        for c in lvc:
+            dU = c["kV_V_A_km"] * I_f * Leq / 1000 / Ulv_v * 100
+            Rc = rho * Lm / c["S_ph_mm2"] + rho * Lm / c["S_n_mm2"]
+            Xc = 2 * xk * Lm / 1000
+            Ik1 = c_min * U0 / math.hypot(Rl + Rc, Xl + Xc) / 1000
+            Isd = p["lvf.Isd_min"] * Ides
+            o = dict(name=c["name"], S=c["S_ph_mm2"], Imax=c["Imax_A"], dU=dU, dU_tot=x["dU_bus"] + dU, Ik1=Ik1,
+                     Isd=Isd, Isd_max=Ik1 * 1000 / 1.2, eur_m=c["eur_m"],
+                     ok_I=c["Imax_A"] >= Ides, ok_dU=dU <= p["lvf.dU_max"] and x["dU_bus"] + dU <= p["geo.dU_tot_max"],
+                     ok_sc=Isd <= Ik1 * 1000 / 1.2)
+            o["feasible"] = o["ok_I"] and o["ok_dU"] and o["ok_sc"]
+            opts.append(o)
+        fe = [o for o in opts if o["feasible"]]
+        ch = min(fe, key=lambda o: o["eur_m"]) if fe else max(opts, key=lambda o: o["S"])
+        brk, _ = pick_breaker(I_f, x["Isc_lv"], p.table("breakers_lv"), p["geo.line_margin"])
+        x.update(I_f=I_f, Ides=Ides, cable=ch, brk=brk, feasible=ch["feasible"])
+        lv_cost += ch["eur_m"] * Lm * nf
+        if worst_f is None or ch["dU_tot"] > worst_f[1]["dU_tot"]:
+            worst_f = (x, ch)
+        rows_out.append([x["id"], x["row"]["Sn_kVA"], x["N"], round(x["S_pk"], 1), round(x["S_ks"], 1),
+                         round(x["load"] * 100, 1), round(x["Isc_mv"], 2), round(x["Isc_lv"], 2),
+                         round(x["dU_bus"], 2), round(Lm), ch["name"], round(I_f, 1), round(ch["dU"], 2),
+                         round(ch["dU_tot"], 2), round(ch["Ik1"], 3),
+                         (f"{brk['model']} {brk['In_A']} A" if brk else "none"),
+                         "OK" if (ch["feasible"] and x["load"] <= p["geo.tr_max_load"] / 100) else "FAIL"])
+    log.add(T, "Isc at each MV/LV substation", "Z = Z_s + Z_L0 + Z_MV path;  LV: Z (U_lv/U)^2 + Z_T",
+            I2max, "kA", note="largest LV bus value, used for the LV breakers")
+    log.add(T, "LV feeders per transformer", f"n = {nf}, I_f = S_i / (sqrt3 U) / n", None,
+            note="drop to the load centre L_eq = mean LV cable length of the subscribers (file), "
+                 "Ik1 at the farthest subscriber L_max")
+    log.add(T, "LV voltage drop", "dU% = k_V x I_f x L_eq / U x 100 (Silec k_V at cos phi 0.8)", None)
+    log.add(T, "Min. fault current at the farthest subscriber",
+            "Ik1 = c_min U_0 / |Z_up + rho L_max (1/S_ph + 1/S_n) + j 2 x L_max|", None,
+            note=f"protection: I_sd = {p['lvf.Isd_min']} x I_r <= Ik1 / 1.2")
+    wx, wc = worst_f
+    log.add(T, "Worst LV drop (source -> farthest subscriber)",
+            f"{wx['id']}: dU_L0 {dU_L0:.2f} + MV {wx['dU_mv']:.3f} + T {wx['dU_T']:.2f} + LV {wc['dU']:.2f}",
+            wc["dU_tot"], "%", status=ok(wc["dU_tot"] <= p["geo.dU_tot_max"]))
+    nfail = sum(1 for r in rows_out if r[-1] != "OK")
+    log.add(T, "Transformers passing every check", "loading, LV current, drop, protection",
+            f"{len(trd) - nfail} / {len(trd)}", "", status="OK" if nfail == 0 else "FAIL")
+
+    # elements and costs
+    row0 = trd[0]["row"]
+    elem("village", f"T1-T{len(trd)}", "transformer 20/0.4 kV", f"{len(trd)} x {row0.get('model', row0['Sn_kVA'])}",
+         f"max loading {worst['load'] * 100:.0f} % ({worst['id']}), uk {row0['uk_pct']} %",
+         ok(worst["load"] <= p["geo.tr_max_load"] / 100))
+    elem("village", "MV cable tree", "MV cable", f"{mv['c']['name']}, {L_mv:.2f} km",
+         f"I {mv['I']:.0f}/{mv['c']['Imax_A']} A, dU {mv['dmax']:.3f} %", ok(mv["feasible"]))
+    elem("village", "LV networks", "LV cable", f"{nf} feeders per transformer, {len(subs)} connections",
+         f"worst {wx['id']}: {wc['name']}, dU {wc['dU']:.2f} % (total {wc['dU_tot']:.2f} %)",
+         "OK" if nfail == 0 else "FAIL")
+    if S["ev_village"]:
+        elem("village", "EV chargers", "load (non-linear)",
+             f"{p['vil.ev_fast']:.0f} kW fast + {p['vil.ev_dual']:.0f} kW dual", f"on {ev_tr}")
+    n_t = len(trd)
+    sub_each = p["cost.sub_base"] + 3 * p["cost.sub_unit"]
+    cost("village", f"{n_t} x {row0['Sn_kVA']} kVA transformers", "20 kEUR/MVA x Sn x N",
+         p["cost.tr_eur_mva"] * row0["Sn_kVA"] / 1000 * n_t, new=False)
+    cost("village", f"{n_t} compact MV/LV substations", "N x (20 k + 2 loop switches + 1 fuse-switch)",
+         sub_each * n_t, new=False)
+    cost("village", f"MV cables {mv['c']['name']} {L_mv:.2f} km", "(cable + laying) EUR/m x L", mv["capex"], new=False)
+    cost("village", f"LV cables ({nf} feeders x L_max per TR)", "sum eur_m x L_max x n", lv_cost, new=False)
+    cost("village", "Village MV switching station", "20 k + incomer + outgoing cells",
+         p["cost.sub_base"] + p["cost.sub_cb"] + p["cost.sub_unit"] * 3, new=False)
+
+    table = (["TR", "Sn kVA", "connections", "S curve kVA", "S ks kVA", "loading %", "Isc MV kA", "Isc LV kA",
+              "dU to LV bus %", "L max m", "LV cable", "I feeder A", "dU LV %", "dU total %", "Ik1 min kA",
+              "feeder CB", "status"], rows_out)
+    mv_table = (["cable", "I max A", "Imax A", "S min mm2", "dU max %", "loss kWh/yr", "CAPEX EUR",
+                 "capitalised EUR", "status"],
+                [[r["c"]["name"], round(r["I"], 1), r["c"]["Imax_A"], round(r["S_th"], 1), round(r["dmax"], 3),
+                  round(r["loss"]), round(r["capex"]), round(r["cap"]),
+                  "chosen" if r is mv else ("ok" if r["feasible"] else "fail")] for r in res])
+    seg_out = [dict(a=posd[s["frm"]], b=posd[s["to"]], frm=s["frm"], to=s["to"], km=s["km"]) for s in segs]
+    trv = dict(row=row0, count=n_t, need=worst["S_des"], S_pk=worst["S_des"], k=kv, loss=loss_tr,
+               capex=p["cost.tr_eur_mva"] * row0["Sn_kVA"] / 1000 * n_t, loading=worst["load"])
+    fd = dict(N=len(subs), L=wx["cab_max"], ks=wx["ks"], S=wx["S_des"], I=wx["I_f"], Ir=wx["Ides"],
+              cable=dict(wc, feasible=nfail == 0), breaker=wx["brk"], table=table, house_A=0, house_ph="",
+              team=True, worst=wx["id"])
+    return dict(trv=trv, I2=I2max, dU_v=max(x["dU_bus"] for x in trd), feeder=fd, trd=trd, mv=mv,
+                mv_table=mv_table, segs=seg_out, L_mv=L_mv, loss_mv=mv["loss"])
+
+
+def path_to(v, parent):
+    out = [v]
+    while v in parent:
+        v = parent[v]
+        out.append(v)
+    return out

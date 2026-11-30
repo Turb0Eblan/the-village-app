@@ -140,7 +140,9 @@ class SystemScheme(tk.Canvas):
         self._tr(xt, y_lv - 24, "village")
         self.create_line(xt, y_lv - 14, xt, y_lv, fill=INK, width=1.4, tags="village")
         self._bus(X(0.23), X(0.33), y_lv, 3)
-        self._txt(xt - 10, y_lv - 30, f"T1\n{k['T1 village'].replace('1 x ', '')}", "village", self.F_XS, INK2, "ne")
+        self._txt(xt - 10, y_lv - 30, (f"T1-T{net['trv']['count']}\n{net['trv']['count']} x {net['trv']['row']['Sn_kVA']} kVA"
+                  if net.get("vil_team") else f"T1\n{k['Village transformers'].replace('1 x ', '')}"),
+                  "village", self.F_XS, INK2, "ne")
         self._load(X(0.25), y_lv, "village")
         self._txt(X(0.25), y_lv + 14, f"{k['Village peak (kW)']:.0f} kW", "village")
         if S.get("ev_village"):
@@ -340,7 +342,7 @@ class DashboardPage:
         self.tiles[3].set("CO2 from grid import", f"{b['co2']:.0f} t/yr",
                           f"import {b['imp'] / 1e3:,.0f} MWh, export {b['exp'] / 1e3:,.0f} MWh")
         self.tiles[4].set("Peak village / ski", f"{k['Village peak (kW)']:.0f} / {k['Ski peak (kW)']:.0f} kW",
-                          f"T1 {k['T1 village']}, T2 {k['T2 ski']}")
+                          f"{'TR' if r['net'].get('vil_team') else 'T1'} {k['Village transformers']}, T2 {k['T2 ski']}")
         net = r["net"]
         self.tiles[5].set("Voltage drop vil. / ski", f"{net['dU_village']:.1f} / {net['dU_ski']:.1f} %",
                           f"limit {r['params']['geo.dU_tot_max']:.0f} %, L1 {net['L1']['name']}",
@@ -430,10 +432,12 @@ class DashboardPage:
         p, net = r["params"], r["net"]
         rows = [("dU village", net["dU_village"], p["geo.dU_tot_max"], "%"),
                 ("dU ski", net["dU_ski"], p["geo.dU_tot_max"], "%"),
-                ("T1 loading", net["trv"]["loading"] * 100, p["geo.tr_max_load"], "%"),
+                ("T1 loading" if not net.get("vil_team") else "worst TR loading", net["trv"]["loading"] * 100,
+                 p["geo.tr_max_load"], "%"),
                 ("T2 loading", net["ski_trs"][0][1]["loading"] * 100, p["geo.tr_max_load"], "%"),
                 ("L1 current", net["L1"]["I_des"], net["L1"]["Imax"], "A"),
-                ("LV feeder dU", net["feeder"]["cable"]["dU"], p["lvf.dU_max"], "%")]
+                ("LV feeder dU" if not net.get("vil_team") else "LV dU (worst)", net["feeder"]["cable"]["dU"],
+                 p["lvf.dU_max"], "%")]
         h = net.get("harm")
         if h:
             rows.append(("THDv ski", h["thd_v1"], 8.0, "%"))

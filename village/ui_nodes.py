@@ -156,7 +156,8 @@ class SLD:
         trs = [e for e in els if e["kind"].startswith("transformer 20/0.4")]
         ups = [e for e in els if e["kind"].startswith("transformer 0.4/20")]
         cbs = {e["name"]: e for e in els if e["kind"] == "circuit breaker"}
-        lv = [e for e in els if e["kind"] not in ("circuit breaker",) and not e["kind"].startswith("transformer")]
+        lv = [e for e in els if e["kind"] not in ("circuit breaker", "MV cable") and not e["kind"].startswith("transformer")]
+        mvc = next((e for e in els if e["kind"] == "MV cable"), None)
         feeder_cb = cbs.pop("CB F1 feeder breaker", None)
         if feeder_cb:   # shown with the feeder itself
             lv = [dict(e, detail=e["detail"] + "\n" + feeder_cb["rating"]) if e["kind"] == "LV cable" else e
@@ -199,6 +200,9 @@ class SLD:
                 c.create_line(xt, y_mv, xt, y_mv + 45)
                 self.cb(xt, y_mv + 25)
                 self.tr(xt, y_mv + 75, t["name"] + "\n" + t["rating"])
+                if mvc and gi == 0:
+                    c.create_text(xt + 10, y_mv + 18, anchor="w", font=("Helvetica", 8),
+                                  text=f"MV cable tree {mvc['rating']} ({mvc['detail']})")
                 c.create_line(xt, y_mv + 97, xt, y_lv)
                 if gi < len(lv_cbs):
                     self.cb(xt, y_lv - 30, cb_label(lv_cbs[gi][3:], cbs[lv_cbs[gi]]["rating"]))
@@ -313,16 +317,14 @@ class NodeWindow(tk.Toplevel):
             self.tab_harmonics(run)
         if node == "village":
             self.tab_energy_village(run)
-            from . import lvstudy
-            if lvstudy.load()["trs"]:
-                self.tab_table("LV transformers (team study)", *lvstudy.table(run["params"]["vil.ks"]))
         if node == "eco" and run.get("eco"):
             self.tab_energy_eco(run)
         names = {"L1": ["L1 conductor choice"], "L2": ["L2 conductor choice"],
                  "ski": ["Harmonic compliance steps", "Harmonic filter design", "Ski transformer options",
                          "Filter sizing iterations"],
                  "source": ["Breakers", "Short-circuit currents"],
-                 "village": ["LV feeder cable choice", "Breakers", "Network costs"]}
+                 "village": ["Village transformers (team study)", "Village MV cable choice",
+                             "LV feeder cable choice", "Breakers", "Network costs"]}
         for nm in names.get(node, []):
             if nm in run["tables"]:
                 self.tab_table(nm, *run["tables"][nm])
