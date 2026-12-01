@@ -8,17 +8,19 @@ into `~/.venvs/village-dg`), or run `python main.py` in an environment with nump
   schematic view. Overview shows source, village, ski resort, eco-district and the MV lines.
   **Team LV network** (checkbox in the Map bar): in the village view the map shows the team's LV study
   (`data/lv_coordinates.txt`, from coordinates.txt): 22 transformers of 160 kVA and 533 subscribers, each
-  linked to its transformer and coloured by it, plus the calculated 20 kV cable tree. Click a transformer
+  linked to its transformer and coloured by it, plus the 20 kV feeders F1-F4 from the main board at T12. Click a transformer
   for its loading, short-circuit currents, voltage drop, LV cable and feeder breaker.
 - **Village network calculation** follows this layout (parameter `geo.vil_layout` = team; "single" gives
   back the old 1 x T1 + feeder F1 model):
   each transformer gets the village curve in proportion to its contracted kVA (EV curve on T06), and is
-  sized on max(curve peak, contracts x (a + b/sqrt N)); the 20 kV cables form the shortest tree (Prim)
-  from the village MV bus through the 22 substations, length = straight distance x 1.2; one cable
-  section is chosen for the tree (current, thermal short-circuit, voltage drop, capitalised cost);
-  for every transformer: Isc at MV and LV, drop to the LV bus, LV cable on 4 feeders (Silec k_V drop to
+  sized on max(curve peak, contracts x (a + b/sqrt N), contracts x 0.45 x 1.1 as in the team report);
+  the 20 kV cables are the team's feeders F1-F4 from the main board at T12 with their segment lengths
+  (Parameters -> mv_feeders; `geo.mv_routes` = prim gives the shortest tree instead); one cable
+  section is chosen for all feeders (current, thermal short-circuit, voltage drop, capitalised cost);
+  for every transformer: Isc at MV and LV (c = 1.05 at 400 V), drop to the LV bus, LV cable
+  H1 XDV-AS 3x95+50 (team bulk choice) on 4 feeders (Silec k_V drop to
   the load centre = mean cable length, Ik1 at the farthest subscriber, breaker sensitivity) and the
-  feeder breaker. Tabs *Village transformers (team study)* and *Village MV cable choice*.
+  feeder breaker. Tabs *Village transformers (team study)*, *Village MV feeders* and *Village MV cable choice*.
   The view list also has **Single line diagram**: the team CAD drawing VIL-E-SLD-20-20
   (`data/single_line_diagram.pdf`) with zoom (pinch, wheel, Cmd + scroll, +/-), two-finger scroll or drag
   to move, Fit and Open PDF. Pinch also zooms the real map (needs pyobjc on macOS, installed by the launcher).
@@ -29,9 +31,11 @@ into `~/.venvs/village-dg`), or run `python main.py` in an environment with nump
   equipment; "Open details" opens the single-line diagram, typeset formulas and tables.
   Positions come from the team Google My Map and can be edited in Parameters -> sites / routes.
   Tiles are kept in `data/map_tiles.sqlite`, so places already seen also work offline.
-- **Year** (top): 2010 base (village + ski on the grid) → 2020 eco-district isolated
-  (+ lift 2 VFD and EV chargers) → 2025 partial RES, eco-district connected by L2 (default) → 2030 Full RES: village,
+- **Year** (top), as in the team report: 2010 base (village + ski on the grid) → 2015 new chairlift
+  (lift 2 with LS motor, ATV66 drive and filter) → 2020 EV charging stations → 2025 eco-district
+  (isolated and connected by L2 compared) with partial RES in the village (default) → 2030 Full RES: village,
   ski and eco-district on one off-grid renewable microgrid (compared with the team's HOMER FullRES).
+  L1 to the ski resort is underground (team choice).
 - **Parameters**: every input and catalogue (transformers, conductors, ATV66, tariffs, flows…),
   with its source. Double-click to edit, then press **Calculate**.
 - **Setup**: what exists in the chosen year (lift VFD, chargers, RES, eco-district mode…).

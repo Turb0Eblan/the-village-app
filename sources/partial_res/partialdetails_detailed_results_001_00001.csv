@@ -1,0 +1,845 @@
+sep=|
+HOMER Pro Simulation Report|PartialRES|X:\villageproject2\PartialRES\Partial_final_schedulerate.homer
+Notes:|
+Total NPC|8353825|€
+Levelized COE|0.0768147|€
+
+Controller|Storage1|PV1|Generator1|Custom component1|Hydro|Converter|Grid
+HOMER Load Following|Generic 1MWh Li-Ion|Generic flat plate PV|Generic 100kW Genset with Biogas Cofire|EcoDistrict|Hydro Village|System Converter|Grid
+|1|3620.354749|100.000000|1.000000|145.678500|2807.343113|100000.000000
+|strings|kW|kW||kW|kW|kW
+
+
+
+
+Cost Summary (Net Present|System|Generic flat plate PV|EcoDistrict|Hydro Village|Generic 100kW Genset with Biogas Cofire|Grid|HOMER Load Following|Generic 1MWh Li-Ion|System Converter
+Capital|€6,044,721.90|€3,620,354.75|€90,000.00|€600,000.00|€40,000.00|€802,000.00|€0.00|€752,000.00|€140,367.16
+Replacement|€0.00|€0.00|€0.00|€0.00|€0.00|€0.00|€0.00|€0.00|€0.00
+O&M|€2,313,931.64|€838,494.08|€69,481.65|€463,211.00|€10,792.82|€874,050.72|€0.00|€57,901.38|€0.00
+Fuel|€0.00|€0.00|€0.00|€0.00|€0.00|€0.00|€0.00|€0.00|€0.00
+Salvage|-€4,828.87|€0.00|€0.00|€0.00|-€4,828.87|€0.00|€0.00|€0.00|€0.00
+Total|€8,353,824.68|€4,458,848.82|€159,481.65|€1,063,211.00|€45,963.95|€1,676,050.72|€0.00|€809,901.38|€140,367.16
+
+Cost Summary (Annualized)|System|Generic flat plate PV|EcoDistrict|Hydro Village|Generic 100kW Genset with Biogas Cofire|Grid|HOMER Load Following|Generic 1MWh Li-Ion|System Converter
+Capital|€521,984.31|€312,631.15|€7,771.84|€51,812.24|€3,454.15|€69,255.70|€0.00|€64,938.01|€12,121.23
+Replacement|€0.00|€0.00|€0.00|€0.00|€0.00|€0.00|€0.00|€0.00|€0.00
+O&M|€199,816.64|€72,407.09|€6,000.00|€40,000.00|€932.00|€75,477.54|€0.00|€5,000.00|€0.00
+Fuel|€0.00|€0.00|€0.00|€0.00|€0.00|€0.00|€0.00|€0.00|€0.00
+Salvage|-€416.99|€0.00|€0.00|€0.00|-€416.99|€0.00|€0.00|€0.00|€0.00
+Total|€721,383.96|€385,038.25|€13,771.84|€91,812.24|€3,969.16|€144,733.24|€0.00|€69,938.01|€12,121.23
+
+Electrical Summary|Total Consumption|AC Primary Load|DC Primary Load|Grid Sales|Excess Electricity|Unmet Load|Capacity Shortage
+kWh/yr|9,391,223|6,000,539|0|3,390,683|7,087|2,651|6,003
+%|97.9|62.6|0|35.3|0.0739|0.0442|0.100
+
+Other Outputs|Renewable Fraction|Max. Renewable Penetration|Primary Energy Savings|CHP Fuel Input|CHP Electrical Production|CHP Thermal Production|CHP Electrical Efficiency|CHP Thermal Efficiency
+Value|0.639|594|0|0|0|0|0|0
+Unit|%|%||||||
+
+Thermal Summary|Thermal Load|Excess Thermal
+kWh/yr|N/A|N/A
+%|N/A|N/A
+
+Fuel Summary|Biogas
+Units|kg
+Total consumed per year|46.9
+Avg per day|0.128
+Avg per hour|0.00535
+
+Emissions|Carbon Dioxide|Carbon Monoxide|Unburned Hydrocarbons|Particulate Matter|Sulfur Dioxide|Nitrogen Oxides
+Units|kg/yr|kg/yr|kg/yr|kg/yr|kg/yr|kg/yr
+Quantity|-80.4|0.835|0.0338|0.00334|0|0.0667
+
+
+
+
+
+
+
+
+
+Generators|Generic 100kW Genset with Biogas Cofire|Unit
+Hours of operation|466|hrs/yr
+Number of starts|466|starts/yr
+Operational life|32.2|yr
+Capacity factor|3.14|%
+Fixed generation cost|4.67|€/hr
+Marginal generation cost|0|€/kWh
+Electrical production|27,470|kWh/yr
+Mean electrical output|58.9|kW
+Minimum electrical output|25.0|kW
+Maximum electrical output|91.0|kW
+Thermal Production|0|
+Mean thermal output|0|
+Minimum thermal output|0|
+Maximum thermal output|0|
+Fuel consumption|46.9|tons/yr
+Specific fuel consumption|0.301|tons/kWh
+Fuel energy input|46,088|kWh/yr
+Mean electrical efficiency|59.6|%
+
+
+
+
+
+
+
+
+
+
+
+PVs|Generic flat plate PV|Unit
+Rated capacity|3,620|kW
+Mean output|554|kW
+Mean output|13,299|kWh/d
+Capacity factor|15.3|%
+Total production|4,854,317|kWh/yr
+Minimum output|0|kW
+Maximum output|3,117|kW
+PV penetration|80.9|%
+Hours of operation|4,115|hrs/yr
+Levelized cost|0.0793|€/kWh
+
+
+
+
+
+
+
+
+
+No wind turbine
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Storage|Generic 1MWh Li-Ion|Unit
+Autonomy|1.17|hr
+Annual throughput|2,400|kWh/yr
+Energy in|2,530|kWh/yr
+Energy out|2,277|kWh/yr
+Average energy cost|0|€/kWh
+Battery wear cost|0.264|€/kWh
+Losses|253|kWh/yr
+Storage depletion|0|kWh/yr
+Dedicated converter inverter capacity|N/A|
+Dedicated converter inverter capacity factor|N/A|
+Dedicated converter inverter energy in|N/A|
+Dedicated converter inverter energy out|N/A|
+Dedicated converter inverter losses|N/A|
+Dedicated converter inverter hours of operation|N/A|
+Dedicated converter inverter max output|N/A|
+Dedicated converter rectifier capacity|N/A|
+Dedicated converter rectifier capacity factor|N/A|
+Dedicated converter rectifier energy in|N/A|
+Dedicated converter rectifier energy out|N/A|
+Dedicated converter rectifier losses|N/A|
+Dedicated converter rectifier hours of operation|N/A|
+Dedicated converter rectifier rectifier max output|N/A|
+
+
+
+
+
+
+
+Converter|Inverter|Rectifier|Unit
+Capacity|2,807|2,807|kW
+Mean output|531|0.000270|kW
+Minimum output|0|0|kW
+Maximum output|2,807|2.36|kW
+Capacity factor|18.9|0.0000100|%
+Hours of operation|4,118|1.00|hrs/yr
+Energy out|4,653,100|2.36|kWh/yr
+Energy in|4,846,979|2.44|kWh/yr
+Losses|193,879|0.0731|kWh/yr
+
+
+
+
+
+
+
+
+
+
+No boiler
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Hydro|Value|Unit
+Nominal capacity|146|kW
+Mean output|125|kW
+Capacity factor|86.1|%
+Total production|1,098,837|kWh/yr
+Minimum output|99.2|kW
+Maximum output|144|kW
+Hydro penetration|18.3|%
+Hours of operation|8,760|hrs/yr
+Levelized cost|0.0836|€/kWh
+
+
+
+
+
+
+
+
+
+
+No reformer
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+No electrolyzer
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+No hydrogen tank
+
+
+
+
+
+
+
+
+
+No hydrokinetic
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Grid|Energy purchased (kWh)|Energy sold (kWh)|Net energy purchased (kWh)|Peak demand (kW)|Energy charge (€)|Demand charge (€)|Energy purchased (kWh)|Energy sold (kWh)|Net energy purchased (kWh)|Peak demand (kW)|Energy charge (€)|Demand charge (€)|Energy purchased (kWh)|Energy sold (kWh)|Net energy purchased (kWh)|Peak demand (kW)|Energy charge (€)|Demand charge (€)|Energy purchased (kWh)|Energy sold (kWh)|Net energy purchased (kWh)|Peak demand (kW)|Energy charge (€)|Demand charge (€)|Energy purchased (kWh)|Energy sold (kWh)|Net energy purchased (kWh)|Peak demand (kW)|Energy charge (€)|Demand charge (€)|Energy purchased (kWh)|Energy sold (kWh)|Net energy purchased (kWh)|Peak demand (kW)|Energy charge (€)|Demand charge (€)|Energy purchased (kWh)|Energy sold (kWh)|Net energy purchased (kWh)|Peak demand (kW)|Energy charge (€)|Demand charge (€)
+Rate|||||||Demand 1|Demand 1|Demand 1|Demand 1|Demand 1|Demand 1|PEAK|PEAK|PEAK|PEAK|PEAK|PEAK|HPH|HPH|HPH|HPH|HPH|HPH|HCH|HCH|HCH|HCH|HCH|HCH|HPB|HPB|HPB|HPB|HPB|HPB|HCB|HCB|HCB|HCB|HCB|HCB
+January|695,024|88,498|606,526|1,590|€0.00|€0.00|0|0|0|1,590|€0.00|€0.00|0|0|0|0|€0.00|€0.00|411,813|88,498|323,316|0|€0.00|€0.00|283,210|0|283,210|0|€0.00|€0.00|0|0|0|0|€0.00|€0.00|0|0|0|0|€0.00|€0.00
+February|539,827|112,217|427,610|1,557|€0.00|€0.00|0|0|0|1,557|€0.00|€0.00|0|0|0|0|€0.00|€0.00|293,291|112,217|181,074|0|€0.00|€0.00|246,536|0|246,536|0|€0.00|€0.00|0|0|0|0|€0.00|€0.00|0|0|0|0|€0.00|€0.00
+March|447,259|197,637|249,622|1,443|€0.00|€0.00|0|0|0|1,443|€0.00|€0.00|0|0|0|0|€0.00|€0.00|224,610|197,637|26,973|0|€0.00|€0.00|222,649|0|222,649|0|€0.00|€0.00|0|0|0|0|€0.00|€0.00|0|0|0|0|€0.00|€0.00
+April|202,010|335,605|-133,595|1,171|€0.00|€0.00|0|0|0|1,171|€0.00|€0.00|0|0|0|0|€0.00|€0.00|0|0|0|0|€0.00|€0.00|0|0|0|0|€0.00|€0.00|153,520|128,760|24,760|0|€0.00|€0.00|48,490|206,844|-158,355|0|€0.00|€0.00
+May|88,402|408,064|-319,662|570|€0.00|€0.00|0|0|0|570|€0.00|€0.00|0|0|0|0|€0.00|€0.00|0|0|0|0|€0.00|€0.00|0|0|0|0|€0.00|€0.00|70,910|182,581|-111,671|0|€0.00|€0.00|17,492|225,483|-207,991|0|€0.00|€0.00
+June|49,637|456,136|-406,500|509|€0.00|€0.00|0|0|0|509|€0.00|€0.00|0|0|0|0|€0.00|€0.00|0|0|0|0|€0.00|€0.00|0|0|0|0|€0.00|€0.00|41,433|219,074|-177,641|0|€0.00|€0.00|8,203|237,062|-228,859|0|€0.00|€0.00
+July|38,826|479,956|-441,130|357|€0.00|€0.00|0|0|0|357|€0.00|€0.00|0|0|0|0|€0.00|€0.00|0|0|0|0|€0.00|€0.00|0|0|0|0|€0.00|€0.00|35,194|225,868|-190,674|0|€0.00|€0.00|3,632|254,088|-250,456|0|€0.00|€0.00
+August|34,327|474,358|-440,031|335|€0.00|€0.00|0|0|0|335|€0.00|€0.00|0|0|0|0|€0.00|€0.00|0|0|0|0|€0.00|€0.00|0|0|0|0|€0.00|€0.00|31,920|215,156|-183,236|0|€0.00|€0.00|2,406|259,201|-256,795|0|€0.00|€0.00
+September|70,105|347,477|-277,372|542|€0.00|€0.00|0|0|0|542|€0.00|€0.00|0|0|0|0|€0.00|€0.00|0|0|0|0|€0.00|€0.00|0|0|0|0|€0.00|€0.00|59,987|134,244|-74,257|0|€0.00|€0.00|10,118|213,233|-203,115|0|€0.00|€0.00
+October|176,676|273,690|-97,013|880|€0.00|€0.00|0|0|0|880|€0.00|€0.00|0|0|0|0|€0.00|€0.00|0|0|0|0|€0.00|€0.00|0|0|0|0|€0.00|€0.00|142,360|86,828|55,532|0|€0.00|€0.00|34,317|186,862|-152,545|0|€0.00|€0.00
+November|354,604|138,612|215,992|1,318|€0.00|€0.00|0|0|0|1,318|€0.00|€0.00|0|0|0|0|€0.00|€0.00|186,558|138,612|47,946|0|€0.00|€0.00|168,046|0|168,046|0|€0.00|€0.00|0|0|0|0|€0.00|€0.00|0|0|0|0|€0.00|€0.00
+December|688,900|78,434|610,467|1,544|€0.00|€0.00|0|0|0|1,544|€0.00|€0.00|0|0|0|0|€0.00|€0.00|375,676|78,434|297,243|0|€0.00|€0.00|313,224|0|313,224|0|€0.00|€0.00|0|0|0|0|€0.00|€0.00|0|0|0|0|€0.00|€0.00
+Annual|3,385,596|3,390,683|-5,087|1,590|€75,477.54|€0.00|0|0|0|1,590|€0.00|€0.00|0|0|0|0|€0.00|€0.00|1,491,949|615,397|876,552|0|€85,814.41|€0.00|1,233,665|0|1,233,665|0|€116,581.36|€0.00|535,325|1,192,511|-657,187|0|-€39,431.19|€0.00|124,658|1,582,775|-1,458,117|0|-€87,487.03|€0.00
+
+
+
+
+
+No thermal load controller
+
+
+
+
+
+
+
+
+
+Custom components|EcoDistrict|Unit
+Quantity|1.00|
+Mean output|25.8|kW
+Capacity factor|95.3|%
+Total production|226,222|kWh/yr
+Minimum output|22.0|kW
+Maximum output|27.1|kW
+Hours of operation|8,760|hrs/yr
+Levelized cost|0.0609|€/kWh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Cash Flow
+
+Cash Flow: Generator|0|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19|20
+Generic 100kW Genset with Biogas Cofire
+Capital|-40,000|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0
+Operating|0|-932|-932|-932|-932|-932|-932|-932|-932|-932|-932|-932|-932|-932|-932|-932|-932|-932|-932|-932|-932
+Salvage|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|15,147
+Fuel|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0
+Replacement|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0
+Total|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Cash Flow: PV|0|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19|20
+Generic flat plate PV
+Capital|-3,620,355|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0
+Operating|0|-72,407|-72,407|-72,407|-72,407|-72,407|-72,407|-72,407|-72,407|-72,407|-72,407|-72,407|-72,407|-72,407|-72,407|-72,407|-72,407|-72,407|-72,407|-72,407|-72,407
+Salvage|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0
+Fuel|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0
+Replacement|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0
+Total|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Cash Flow: WindTurbine|0|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19|20
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Cash Flow: Storage|0|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19|20
+Generic 1MWh Li-Ion
+Capital|-752,000|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0
+Operating|0|-5,000|-5,000|-5,000|-5,000|-5,000|-5,000|-5,000|-5,000|-5,000|-5,000|-5,000|-5,000|-5,000|-5,000|-5,000|-5,000|-5,000|-5,000|-5,000|-5,000
+Salvage|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0
+Fuel|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0
+Replacement|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0
+Total|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0
+
+
+
+
+
+
+
+
+
+
+Cash Flow: Converter|0|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19|20
+System Converter
+Capital|-140,367
+Operating|0
+Salvage|0
+Fuel|0
+Replacement|0
+Total|0
+
+
+
+
+
+
+
+
+
+
+Cash Flow: Boiler|0|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19|20
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Cash Flow: Hydroelectric|0|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19|20
+Hydro Village
+Capital|-600,000|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0
+Operating|0|-40,000|-40,000|-40,000|-40,000|-40,000|-40,000|-40,000|-40,000|-40,000|-40,000|-40,000|-40,000|-40,000|-40,000|-40,000|-40,000|-40,000|-40,000|-40,000|-40,000
+Salvage|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0
+Fuel|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0
+Replacement|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0
+Total|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0
+
+
+
+
+
+
+
+
+
+
+Cash Flow: Reformer|0|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19|20
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Cash Flow: Electrolyzer|0|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19|20
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Cash Flow: HydrogenTank|0|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19|20
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Cash Flow: Hydrokinetic|0|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19|20
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Cash Flow: Grid|0|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19|20
+Grid
+Capital|-100,250|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0
+Operating|0|-75,478|-75,478|-75,478|-75,478|-75,478|-75,478|-75,478|-75,478|-75,478|-75,478|-75,478|-75,478|-75,478|-75,478|-75,478|-75,478|-75,478|-75,478|-75,478|-75,478
+Salvage|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0
+Fuel|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0
+Replacement|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0
+Total|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0
+
+
+
+
+
+
+
+
+
+
+Cash Flow: ThermalLoadController|0|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19|20
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Cash Flow: Custom|0|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19|20
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Cash Flow: EcoDistrict|0|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19|20
+EcoDistrict
+Capital|-90,000|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0
+Operating|0|-6,000|-6,000|-6,000|-6,000|-6,000|-6,000|-6,000|-6,000|-6,000|-6,000|-6,000|-6,000|-6,000|-6,000|-6,000|-6,000|-6,000|-6,000|-6,000|-6,000
+Salvage|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0
+Fuel|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0
+Replacement|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0
+Total|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0
+

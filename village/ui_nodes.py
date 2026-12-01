@@ -157,7 +157,15 @@ class SLD:
         ups = [e for e in els if e["kind"].startswith("transformer 0.4/20")]
         cbs = {e["name"]: e for e in els if e["kind"] == "circuit breaker"}
         lv = [e for e in els if e["kind"] not in ("circuit breaker", "MV cable") and not e["kind"].startswith("transformer")]
-        mvc = next((e for e in els if e["kind"] == "MV cable"), None)
+        mvl = [e for e in els if e["kind"] == "MV cable"]
+        mvc = None
+        if len(mvl) > 1:    # team feeders F1-F4
+            tot = sum(float(e["rating"].split(", ")[1].split()[0]) for e in mvl)
+            mvc = dict(rating=mvl[0]["rating"].split(", ")[0],
+                       detail=f"{len(mvl)} feeders {mvl[0]['name'][7:]}-{mvl[-1]['name'][7:]}, {tot:.2f} km",
+                       label="MV feeders")
+        elif mvl:
+            mvc = dict(mvl[0], label="MV cable tree")
         feeder_cb = cbs.pop("CB F1 feeder breaker", None)
         if feeder_cb:   # shown with the feeder itself
             lv = [dict(e, detail=e["detail"] + "\n" + feeder_cb["rating"]) if e["kind"] == "LV cable" else e
@@ -202,7 +210,7 @@ class SLD:
                 self.tr(xt, y_mv + 75, t["name"] + "\n" + t["rating"])
                 if mvc and gi == 0:
                     c.create_text(xt + 10, y_mv + 18, anchor="w", font=("Helvetica", 8),
-                                  text=f"MV cable tree {mvc['rating']} ({mvc['detail']})")
+                                  text=f"{mvc['label']} {mvc['rating']} ({mvc['detail']})")
                 c.create_line(xt, y_mv + 97, xt, y_lv)
                 if gi < len(lv_cbs):
                     self.cb(xt, y_lv - 30, cb_label(lv_cbs[gi][3:], cbs[lv_cbs[gi]]["rating"]))
@@ -323,7 +331,7 @@ class NodeWindow(tk.Toplevel):
                  "ski": ["Harmonic compliance steps", "Harmonic filter design", "Ski transformer options",
                          "Filter sizing iterations"],
                  "source": ["Breakers", "Short-circuit currents"],
-                 "village": ["Village transformers (team study)", "Village MV cable choice",
+                 "village": ["Village transformers (team study)", "Village MV feeders", "Village MV cable choice",
                              "LV feeder cable choice", "Breakers", "Network costs"]}
         for nm in names.get(node, []):
             if nm in run["tables"]:

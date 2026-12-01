@@ -14,6 +14,8 @@ COSTS = "Tarifs/Costs.html (teacher)"
 TEAM_TH = "Tuan_Hung Deliverable.xlsx"
 TEAM_DUY = "Duy - HOMER Economic Data.docx"
 TEAM_ECO = "sources/eco_district/BE_eco_district_results.md"
+TEAM_REP = "team report (sources/team_report/main.pdf)"
+TEAM_NET = "sources/network/autrans_transformers.xlsx, autrans_cable_sizing.xlsx"
 ASSUMED = "assumption (editable)"
 
 
@@ -28,7 +30,8 @@ SECTIONS = [
         P("U_lv", "LV voltage (phase-phase)", 0.4, "kV", SUBJ),
         P("Ssc", "Short-circuit power at source", 300.0, "MVA", SUBJ),
         P("RX_src", "Source R/X ratio", 0.2, "-", TEAM_TH),
-        P("c_max", "Voltage factor c (max Isc, IEC 60909)", 1.1, "-", "IEC 60909"),
+        P("c_max", "Voltage factor c (max Isc at 20 kV, IEC 60909)", 1.1, "-", "IEC 60909"),
+        P("c_max_lv", "Voltage factor c (max Isc at 400 V, IEC 60909)", 1.05, "-", "IEC 60909 (LV, +6 %), " + TEAM_REP + " App. B"),
         P("c_min", "Voltage factor c (min Isc)", 0.95, "-", "IEC 60909"),
         P("f", "Frequency", 50.0, "Hz"),
     ]),
@@ -41,18 +44,27 @@ SECTIONS = [
         P("dU_tot_max", "Max total drop to LV delivery point", 10.0, "%", "EN 50160 (+/-10 %)"),
         P("tr_max_load", "Max transformer loading at peak", 100.0, "%", TEAM_TH),
         P("line_margin", "Design margin on line current", 1.25, "-"),
+        P("cb_tr_margin", "LV main breaker of a transformer: In >= margin x rated current", 1.0, "-",
+          TEAM_REP + " (NSX250F for 160 kVA, 231 A)"),
         P("t_fault", "Fault clearing time (cable thermal check)", 0.5, "s"),
         P("k_cable", "k factor Al XLPE cable", 94.0, "A.s^0.5/mm2", "IEC 60949"),
         P("k_ohl", "k factor bare Almelec conductor", 85.0, "A.s^0.5/mm2", ASSUMED),
         P("vil_layout", "Village network: team (22 x 160 kVA, coordinates.txt) or single (1 x T1 + feeder F1)",
           "team", "", "team LV study, data/lv_coordinates.txt"),
-        P("mv_detour", "Village MV cable route / straight distance", 1.2, "-", ASSUMED + ", streets not straight"),
+        P("mv_routes", "Village 20 kV cables: team (feeders F1-F4 from the main board at T12) or prim (shortest tree)",
+          "team", "", TEAM_REP + " Table 8"),
+        P("mv_detour", "Prim tree only: cable route / straight distance", 1.2, "-", ASSUMED + ", streets not straight"),
         P("n_vil_tr", "Number of T1 in the 'single' layout", 1, "-", TEAM_TH + " (1 x T1)"),
         P("lv_radius", "Max LV feeder length (info)", 250.0, "m", "lecture"),
         P("len_from_map", "Take L1 / L2 lengths from the map routes (1 = yes)", 0, "-"),
         P("route_factor", "Route length / map polyline length", 1.0, "-"),
     ]),
     ("lvs", "Village LV network (team study)", [
+        P("ks_team", "Simultaneity factor per substation (design power)", 0.45, "-",
+          TEAM_REP + " App. A (upper value for residential substations)"),
+        P("future", "Margin for future load (design power)", 10.0, "%", TEAM_REP + " App. A"),
+        P("cable", "LV cable (one size for all, or auto)", "H1 XDV-AS 3x95+50", "",
+          TEAM_REP + " s.2.3: Nexans H1-XDV-AS 3x95+50, bought in bulk"),
         P("n_feed", "Outgoing LV feeders per transformer", 4, "-", ASSUMED + " (compact 160 kVA substation, 4 outputs)"),
     ]),
     ("lvf", "LV feeder example (village, cluster 2 road)", [
@@ -88,8 +100,9 @@ SECTIONS = [
         P("lift_meas", "Lift operating point in measured curve", 65.0, "kW", SUBJ),
         P("lift1_kw", "Lift 1 operating power (slip-ring)", 65.0, "kW", SUBJ),
         P("lift2_new_kw", "Lift 2 operating power after renovation", 100.0, "kW", SUBJ),
-        P("pf_slip", "Power factor slip-ring motor", 0.87, "-", ASSUMED),
-        P("pf_vfd", "Displacement PF with VFD", 0.95, "-", ASSUMED),
+        P("pf_slip", "Power factor slip-ring motors (whole lift curve)", 0.87, "-",
+          ASSUMED + "; FLSB 280 M rated 0.86 (" + TEAM_REP + " App. D) gives a 2010 ski peak of 161 kVA, 101 % of 160 kVA"),
+        P("pf_vfd", "Displacement PF with VFD", 0.958, "-", "ATV66C15N4 + 0.15 mH choke, " + TEAM_REP + " App. D"),
         P("eta_motor", "Motor efficiency", 0.95, "-", "LS catalogue"),
         P("choke", "Line choke on ATV66 (1 = yes)", 1, "-", "Harmonics_ATV66.pdf"),
         P("ev_dual", "EV dual charger 2 x 22 kW", 44.0, "kW", SUBJ),
@@ -196,7 +209,7 @@ SECTIONS = [
     ("opt", "Optimisation search space", [
         P("vil_pv", "Village PV sizes", "0, 250, 500, 1000, 2000, 3000, 4000, 5000", "kWp"),
         P("vil_bat", "Village battery sizes", "0, 500, 1000, 2000", "kWh"),
-        P("vil_bio", "Village biogas sizes", "0, 50", "kW"),
+        P("vil_bio", "Village biogas sizes", "0, 50, 100", "kW", "team HOMER partial RES: 100 kW"),
         P("eco_pv", "Eco PV sizes", "0, 50, 100, 150, 200, 300, 400, 500", "kWp"),
         P("eco_bat", "Eco battery sizes", "0, 250, 500, 1000, 1500, 2000", "kWh"),
         P("eco_wind", "Eco wind turbines", "0, 3", "#"),
@@ -245,22 +258,25 @@ TABLES = {
         ],
     },
     "breakers_mv": {
-        "title": "MV circuit breakers 24 kV (SM6 cubicle with SF1/SF2 SF6 breaker)",
-        "source": "mv_design_guide.pdf (ratings); model names Schneider SM6 range, " + ASSUMED,
+        "title": "MV circuit breakers 24 kV (Schneider RM6 ring main unit, SM6 above 630 A)",
+        "source": "RM6 catalogue 2015 (" + TEAM_REP + " [12]); mv_design_guide.pdf",
+        "ver": 2,
         "columns": ["model", "In_A", "Icu_kA"],
-        "rows": [["SM6 DM1-A / SF1 400 A", 400, 12.5], ["SM6 DM1-A / SF1 630 A", 630, 16],
-                 ["SM6 DM1-A / SF1 630 A 25 kA", 630, 25], ["SM6 DM1-A / SF2 1250 A", 1250, 20],
+        "rows": [["RM6 D (200 A circuit breaker)", 200, 16], ["RM6 B (630 A circuit breaker)", 630, 16],
+                 ["RM6 B 630 A 20 kA", 630, 20], ["SM6 DM1-A / SF1 630 A 25 kA", 630, 25],
+                 ["SM6 DM1-A / SF2 1250 A", 1250, 20],
                  ["SM6 DM1-D / SF2 1250 A 25 kA", 1250, 25], ["MCset / Evolis 2500 A", 2500, 25]],
     },
     "breakers_lv": {
         "title": "LV circuit breakers 400 V (Compact NSX / Masterpact)",
+        "ver": 2,
         "source": "Schneider ranges: NSX F 36 kA, N 50 kA, H 70 kA; Masterpact NT H2 50 kA, NW H1 65 kA, H2 100 kA; " + ASSUMED,
         "columns": ["model", "In_A", "Icu_kA"],
         "rows": [["Compact NSX100F", 100, 36], ["Compact NSX100H", 100, 70],
                  ["Compact NSX160F", 160, 36], ["Compact NSX160H", 160, 70],
                  ["Compact NSX250F", 250, 36], ["Compact NSX250H", 250, 70],
-                 ["Compact NSX400N", 400, 50], ["Compact NSX400H", 400, 70],
-                 ["Compact NSX630N", 630, 50], ["Compact NSX630H", 630, 70],
+                 ["Compact NSX400F", 400, 36], ["Compact NSX400N", 400, 50], ["Compact NSX400H", 400, 70],
+                 ["Compact NSX630F", 630, 36], ["Compact NSX630N", 630, 50], ["Compact NSX630H", 630, 70],
                  ["Masterpact NT08H2", 800, 50], ["Masterpact NW08H2", 800, 100],
                  ["Masterpact NW10H1", 1000, 65], ["Masterpact NW10H2", 1000, 100],
                  ["Masterpact NW12H1", 1250, 65], ["Masterpact NW12H2", 1250, 100],
@@ -308,11 +324,12 @@ TABLES = {
     },
     "sites": {
         "title": "Positions on the map (WGS84)",
+        "ver": 2,
         "source": "team Google My Map 'The Village' (TheVillage objectives), other points " + ASSUMED,
         "columns": ["key", "node", "name", "lat", "lon", "source"],
         "rows": [
             ["src", "source", "HV/MV substation 63/20 kV", 45.1300, 5.5860, "assumed, towards Lans-en-Vercors"],
-            ["vil_sub", "village", "Village MV/LV substation (T1)", 45.1762622, 5.5428289, "team map"],
+            ["vil_sub", "village", "Village 20 kV main board (at T12)", 45.17450, 5.54130, "team report: main board at T12"],
             ["vil_c1", "village", "Cluster 1 - 180 x 6 kVA", 45.1792078, 5.5416022, "team map"],
             ["vil_c2", "village", "Cluster 2 - 250 x 9 kVA", 45.1742358, 5.5470240, "team map"],
             ["vil_c3", "village", "Cluster 3 - 100 x 12 kVA", 45.1720927, 5.5405797, "team map"],
@@ -343,16 +360,16 @@ TABLES = {
     },
     "routes": {
         "title": "Line routes on the map (points in order)",
-        "ver": 2,
+        "ver": 3,
         "source": "L1 follows the D218 polyline of the team map; the LV feeder follows the streets of OpenStreetMap; L0 and L2 " + ASSUMED,
         "columns": ["line", "lat", "lon"],
         "rows": [
             ["L0", 45.1300, 5.5860], ["L0", 45.1450, 5.5700], ["L0", 45.1600, 5.5560],
-            ["L0", 45.1700, 5.5480], ["L0", 45.1762622, 5.5428289],
-            ["L1", 45.1762622, 5.5428289], ["L1", 45.1748534, 5.5428277], ["L1", 45.1780341, 5.5481221],
+            ["L0", 45.1700, 5.5480], ["L0", 45.17450, 5.54130],
+            ["L1", 45.17450, 5.54130], ["L1", 45.1748534, 5.5428277], ["L1", 45.1780341, 5.5481221],
             ["L1", 45.1814513, 5.5568644], ["L1", 45.1922642, 5.5647038], ["L1", 45.2058803, 5.5728554],
             ["L1", 45.2195879, 5.5810475],
-            ["L2", 45.1762622, 5.5428289], ["L2", 45.1748534, 5.5428277], ["L2", 45.1735, 5.5480],
+            ["L2", 45.17450, 5.54130], ["L2", 45.1748534, 5.5428277], ["L2", 45.1735, 5.5480],
             ["L2", 45.1722, 5.5530], ["L2", 45.1717663, 5.5564406],
             ["LVF", 45.1762622, 5.5428289], ["LVF", 45.1761243, 5.5427779], ["LVF", 45.1760583, 5.5428673], ["LVF", 45.1758584, 5.5431609],
             ["LVF", 45.1756289, 5.5435319], ["LVF", 45.1759739, 5.5442402], ["LVF", 45.1761317, 5.5444942],
@@ -417,6 +434,35 @@ TABLES = {
                  ["MU", 19.32, 12.35, 6.28, 3.55, 3.38, 1.72],
                  ["CU", 7.80, 17.27, 7.52, 3.73, 3.45, 1.75]],
     },
+    "mv_feeders": {
+        "title": "Village 20 kV feeders (underground, from the main board at T12)",
+        "source": TEAM_REP + " Table 8 (feeder segments, 2010)",
+        "columns": ["feeder", "from", "to", "L_km"],
+        "rows": [
+            ["F1", "Busbar", "T08", 0.390],
+            ["F1", "T08", "T11", 0.270],
+            ["F1", "T11", "T05", 0.317],
+            ["F1", "T05", "T04", 0.014],
+            ["F1", "T04", "T02", 0.299],
+            ["F2", "Busbar", "T07", 0.295],
+            ["F2", "T07", "T06", 0.024],
+            ["F2", "T06", "T03", 0.341],
+            ["F2", "T03", "T01", 0.145],
+            ["F2", "T01", "T09", 0.328],
+            ["F2", "T09", "T10", 0.332],
+            ["F2", "T10", "T13", 0.476],
+            ["F3", "Busbar", "T14", 0.144],
+            ["F3", "T14", "T15", 0.157],
+            ["F3", "T15", "T17", 0.118],
+            ["F3", "T17", "T20", 0.267],
+            ["F3", "T20", "T19", 0.015],
+            ["F3", "T19", "T18", 0.309],
+            ["F4", "Busbar", "T12", 0.050],
+            ["F4", "T12", "T16", 0.153],
+            ["F4", "T16", "T21", 0.360],
+            ["F4", "T21", "T22", 0.639],
+        ],
+    },
     "flows": {
         "title": "Monthly average flows",
         "source": SUBJ + " p.4",
@@ -450,23 +496,26 @@ SETUP_FIELDS = [
 YEARS = {
     "2010": dict(title="2010 - Base", lift2_vfd=False, ev_village=False, ev_ski=False,
                  vil_res=False, vil_hydro=False, vil_bio=False, eco=False, eco_mode="compare",
-                 ski_tr="1 (all loads)", L1_type="auto", L2_type="auto", net_zero=False, off_grid=False,
+                 ski_tr="1 (all loads)", L1_type="UG", L2_type="auto", net_zero=False, off_grid=False,
                  min_ren=0,
                  note="Village + ski resort on the grid only. Both chairlifts with slip-ring motors (65 kW)."),
-    "2020": dict(title="2020 - Eco-district isolated", lift2_vfd=True, ev_village=True, ev_ski=True,
-                 vil_res=False, vil_hydro=False, vil_bio=False, eco=True, eco_mode="isolated",
-                 ski_tr="auto", L1_type="auto", L2_type="auto", net_zero=False, off_grid=False, min_ren=0,
-                 note="Village + ski on the grid; lift 2 renovated with a VFD (ATV66, filter), EV chargers; "
-                      "the eco-district is a stand-alone microgrid (team HOMER ECO / ECO2)."),
-    "2025": dict(title="2025 - Partial RES, grid-connected", lift2_vfd=True, ev_village=True, ev_ski=True,
-                 vil_res=True, vil_hydro=True, vil_bio=False, eco=True, eco_mode="grid",
-                 ski_tr="auto", L1_type="auto", L2_type="auto", net_zero=False, off_grid=False, min_ren=20,
-                 note="PV + river hydro in the village (at least 20 % renewable); the eco-district is "
-                      "connected to the grid by L2 (team HOMER ECO3+grid). The isolated option is still "
-                      "computed for the break-even distance."),
+    "2015": dict(title="2015 - New chairlift", lift2_vfd=True, ev_village=False, ev_ski=False,
+                 vil_res=False, vil_hydro=False, vil_bio=False, eco=False, eco_mode="compare",
+                 ski_tr="auto", L1_type="UG", L2_type="auto", net_zero=False, off_grid=False, min_ren=0,
+                 note="Lift 2 renovated for 100 kW: LS 315 SN motor, ATV66 drive, harmonic filter."),
+    "2020": dict(title="2020 - EV charging stations", lift2_vfd=True, ev_village=True, ev_ski=True,
+                 vil_res=False, vil_hydro=False, vil_bio=False, eco=False, eco_mode="compare",
+                 ski_tr="auto", L1_type="UG", L2_type="auto", net_zero=False, off_grid=False, min_ren=0,
+                 note="EV chargers in the village (T06) and at the ski resort; everything still on the grid."),
+    "2025": dict(title="2025 - Eco-district, partial RES", lift2_vfd=True, ev_village=True, ev_ski=True,
+                 vil_res=True, vil_hydro=True, vil_bio=True, eco=True, eco_mode="compare",
+                 ski_tr="auto", L1_type="UG", L2_type="auto", net_zero=False, off_grid=False, min_ren=20,
+                 note="The eco-district is studied isolated and connected by L2 (the cheaper wins); the "
+                      "village adds PV, river hydro, battery and biogas on the grid (at least 20 % renewable; "
+                      "team HOMER ECO2, ECO3+grid and PartialRES)."),
     "2030": dict(title="2030 - Full RES", lift2_vfd=True, ev_village=True, ev_ski=True,
                  vil_res=True, vil_hydro=True, vil_bio=True, eco=True, eco_mode="grid",
-                 ski_tr="auto", L1_type="auto", L2_type="auto", net_zero=False, off_grid=True, min_ren=0,
+                 ski_tr="auto", L1_type="UG", L2_type="auto", net_zero=False, off_grid=True, min_ren=0,
                  note="Village, ski resort and eco-district run on one renewable microgrid without the "
                       "EDF grid (team HOMER FullRES)."),
 }
@@ -474,7 +523,7 @@ DEFAULT_YEAR = "2025"
 
 # ------------------------------------------- team HOMER results (for compare)
 HOMER_REF = [
-    {"case": "Eco-district isolated (HOMER, team)", "year": "2020",
+    {"case": "Eco-district isolated (HOMER, team)", "year": "2025",
      "arch": "PV 121 kW, 1 MWh Li-ion, hydro 21.1 kW, conv. 92 kW",
      "NPC": 1264797, "LCOE": 0.513, "REN": 100.0,
      "src": "sources/eco_district/ECO2_results.csv (PV 1000 EUR/kW); "
@@ -487,6 +536,13 @@ HOMER_REF = [
      "arch": "D = (NPC_iso x CRF - P_grid x E) / (C_cap x CRF + C_om)", "NPC": None,
      "LCOE": None, "REN": None, "dist_km": 10.6,
      "src": "sources/eco_district/BE_eco_district_results.md section 6 (with NPC_iso 2.46 MEUR)"},
+    {"case": "Partial RES on the grid: village + ski + eco (HOMER, team)", "year": "2025",
+     "arch": "PV 3 620 kW, Li-ion 1 MWh, river hydro 146 kW, biogas 100 kW, conv. 2 807 kW, eco-district "
+             "as a source, grid with TURPE 7 HV-B scheduled rates",
+     "NPC": 8353825, "LCOE": 0.0768, "REN": 63.9,
+     "text": "NPC 8.35 MEUR, LCOE 0.077 EUR/kWh, ren. 63.9 %; grid buys 3 386 MWh/yr and sells 3 391 MWh/yr "
+             "at the same price (net -5 MWh), unmet 0.04 %",
+     "src": "sources/partial_res/partialdetails_detailed_results_001_00001.csv (Partial_final_schedulerate.homer)"},
     {"case": "Full RES off-grid (HOMER, team)", "year": "2030",
      "arch": "PV 28 882 kW, Li-ion 96 000 kWh, hydro 146 kW, biogas 100 kW, conv. 2 607 kW, eco-district",
      "NPC": None, "LCOE": None, "REN": 100.0,
@@ -494,6 +550,10 @@ HOMER_REF = [
              "unmet 0.02 %",
      "src": "sources/full_res/FullRES_report.docx + FullRES.csv (FullRES_final.homer)"},
 ]
+
+
+# defaults changed since state files without "defaults" were written
+CHANGED_DEFAULTS = {"opt.vil_bio", "ski.pf_vfd"}
 
 
 # ------------------------------------------------------------------- helpers
@@ -549,11 +609,19 @@ class Params:
             "tables": {k: v["rows"] for k, v in self.tables.items()},
             "columns": {k: v["columns"] for k, v in self.tables.items()},
             "versions": {k: v.get("ver", 1) for k, v in self.tables.items()},
+            "defaults": {f"{s}.{it['key']}": it["value"] for s, _t, items in SECTIONS for it in items},
         }, indent=1)
 
     def load_json(self, text):
         d = json.loads(text)
+        saved_def = d.get("defaults")
         for k, v in d.get("values", {}).items():
+            # keep only what the user changed: a saved value equal to the default of its own
+            # version is not a choice, so a newer default wins
+            if saved_def is not None and k in saved_def and saved_def[k] == v:
+                continue
+            if saved_def is None and k in CHANGED_DEFAULTS:
+                continue
             try:
                 self.set(k, v)
             except KeyError:

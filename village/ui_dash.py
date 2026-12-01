@@ -359,7 +359,7 @@ class DashboardPage:
         elif eco and "iso" in eco:
             self.tiles[6].set("Eco-district", "stand-alone", f"NPC {_money(eco['iso']['best']['NPC'])}")
         else:
-            self.tiles[6].set("Eco-district", "not built", "from 2020")
+            self.tiles[6].set("Eco-district", "not built", "from 2025")
         fails = [x for x in r["fails"] if x["status"] == "FAIL"]
         warns = [x for x in r["fails"] if x["status"] != "FAIL"]
         nf = len(fails)

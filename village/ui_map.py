@@ -349,7 +349,7 @@ def node_items(run, node):
         t1 = by.get(next((n for n in by if n.startswith("T1")), ""), {})
         if run["net"].get("vil_team"):
             sub += find(lambda e: e["kind"] in ("MV cable", "LV cable"))
-            add("vil_sub", "sub", ["Village MV station", f"feeds {t1.get('rating', '')} by MV cables"], sub)
+            add("vil_sub", "sub", ["Village 20 kV main board (T12)", f"feeds {t1.get('rating', '')} by F1-F4"], sub)
         else:
             add("vil_sub", "sub", ["Village substation", f"T1 {t1.get('rating', '')}"], sub)
         add("vil_c1", "load", ["Cluster 1", f"{p['vil.n6']} x 6 kVA"], [])
@@ -592,7 +592,9 @@ class GeoMap:
         calc = {x["id"]: x for x in vt["trd"]} if vt else {}
         if vt:   # MV cable tree from the village MV bus (calculated layout)
             mvi = dict(key="lv_mv", kind="sub", status="" if vt["mv"]["feasible"] else "FAIL",
-                       lines=[f"Village MV cables {vt['mv']['c']['name']}", f"{vt['L_mv']:.2f} km, {len(vt['segs'])} segments",
+                       lines=[f"Village MV cables {vt['mv']['c']['name']}",
+                              f"{vt['L_mv']:.2f} km, {len(vt['segs'])} segments" +
+                              (", feeders F1-F4 from the main board at T12 (team)" if vt.get("team_routes") else ", shortest tree"),
                               f"I max {vt['mv']['I']:.0f} A, dU max {vt['mv']['dmax']:.3f} %"], els=[])
             for sg in vt["segs"]:
                 self._path([sg["a"], sg["b"]], BLUE, 3, cmd=lambda *_a: self.page.select("item", "village", mvi))
@@ -604,7 +606,7 @@ class GeoMap:
                 cb = x["brk"]
                 return dict(key="lv_" + tid, kind="sub", status="" if x["feasible"] else "FAIL", els=[],
                             lines=[f"{tid}  {x['row']['Sn_kVA']} kVA  -  {x['N']} connections",
-                                   f"S = max(curve {x['S_pk']:.0f}, ks {x['S_ks']:.0f}) = {x['S_des']:.0f} kVA, "
+                                   f"S = max(curve {x['S_pk']:.0f}, ks(N) {x['S_ks']:.0f}, team {x['S_team']:.0f}) = {x['S_des']:.0f} kVA, "
                                    f"loading {x['load'] * 100:.0f} %",
                                    f"Isc MV {x['Isc_mv']:.2f} kA, LV {x['Isc_lv']:.2f} kA, dU to LV bus {x['dU_bus']:.2f} %",
                                    f"LV {x['cable']['name']}, L max {x['cab_max']:.0f} m, dU {x['cable']['dU']:.2f} % "

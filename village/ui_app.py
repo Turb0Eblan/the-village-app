@@ -731,6 +731,11 @@ class ComparePage:
                 elif "Break-even" in ref["case"] and r.get("eco") and "breakeven_km" in r["eco"]:
                     app_v = (f"{r['eco']['breakeven_km_homer']:.1f} km with HOMER cost, "
                              f"{r['eco']['breakeven_km']:.1f} km with designed L2")
+                elif "Partial RES" in ref["case"]:
+                    b = r["ev"]["best"]
+                    app_v = f"village + ski: NPC {b['NPC']:,.0f}, LCOE {b['LCOE']:.4f}, ren. {b['REN']:.1f} %: {b['label']}"
+                    if r.get("eco") and r["eco"].get("decision"):
+                        app_v += f"; eco-district {r['eco']['decision']}"
                 elif "Full RES" in ref["case"] or "net-zero" in ref["case"]:
                     b = r["ev"]["best"]
                     app_v = f"NPC {b['NPC']:,.0f}, LCOE {b['LCOE']:.4f}, ren. {b['REN']:.1f} %: {b['label']}"
