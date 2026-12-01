@@ -46,15 +46,31 @@ def pick_breaker(I_A, Isc, rows, margin):
     return None, need
 
 
+def team_method(p):
+    """True when the user chose the team's calculation (design powers, team filter)."""
+    try:
+        return str(p["calc.method"]).strip().lower().startswith("team")
+    except KeyError:
+        return False
+
+
 # ------------------------------------------------------------- line choice
-def eval_line(c, L_km, P, Q, U_kV, dU_up, Isc_start, p, i, n):
+def eval_line(c, L_km, P, Q, U_kV, dU_up, Isc_start, p, i, n, des=None):
+    """des = (P_kW, Q_kvar, hot factor): team method, current and drop from a design
+    power instead of the peak of the hourly curve (losses still from the curve)."""
     R = c["R_ohm_km"] * L_km
     X = c["X_ohm_km"] * L_km
     k, S_pk, P_pk, Q_pk = peak(P, Q)
+    hot = 1.0
+    if des:
+        P_pk, Q_pk, hot = des
+        S_pk = math.hypot(P_pk, Q_pk)
+        if c["type"] != "OHL":
+            hot = 1.0
     U = U_kV * 1e3
     I_pk = S_pk * 1e3 / (SQ3 * U)
-    I_des = I_pk * p["geo.line_margin"]
-    dU = (P_pk * 1e3 * R + Q_pk * 1e3 * X) / U ** 2 * 100
+    I_des = I_pk * (1.0 if des else p["geo.line_margin"])
+    dU = (P_pk * 1e3 * R * hot + Q_pk * 1e3 * X) / U ** 2 * 100
     kf = p["geo.k_cable"] if c["type"] == "UG" else p["geo.k_ohl"]
     S_th = Isc_start * 1e3 * math.sqrt(p["geo.t_fault"]) / kf
     loss = float(np.sum((np.hypot(P, Q) * 1e3) ** 2 / U ** 2 * R)) / 1000  # kWh
@@ -75,15 +91,16 @@ def eval_line(c, L_km, P, Q, U_kV, dU_up, Isc_start, p, i, n):
                 ok_th=c["S_mm2"] >= S_th, peak_hour=k, S_pk=S_pk)
 
 
-def choose_line(tag, name, L_km, P, Q, ltype, dU_up, Isc_start, p, log, i, n):
+def choose_line(tag, name, L_km, P, Q, ltype, dU_up, Isc_start, p, log, i, n, des=None):
     cands = [c for c in p.table("conductors") if ltype == "auto" or c["type"] == ltype]
-    res = [eval_line(c, L_km, P, Q, p["grid.U_mv"], dU_up, Isc_start, p, i, n) for c in cands]
+    res = [eval_line(c, L_km, P, Q, p["grid.U_mv"], dU_up, Isc_start, p, i, n, des) for c in cands]
     feas = [r for r in res if r["feasible"]]
     best = min(feas, key=lambda r: r["cap"]) if feas else max(res, key=lambda r: r["S"])
     log.head(tag, f"{name}: conductor selection ({L_km} km, type: {ltype})")
     r0 = res[0]
-    log.add(tag, "Design current", "I = S_peak / (sqrt3 x U) x margin",
-            r0["I_des"], "A", note=f"S_peak = {r0['S_pk']:.1f} kVA")
+    log.add(tag, "Design current", "I_b = S_design / (sqrt3 x U) (team method)" if des else
+            "I = S_peak / (sqrt3 x U) x margin", r0["I_des"], "A",
+            note=f"S = {r0['S_pk']:.1f} kVA" + (" (design power, team method)" if des else ""))
     log.add(tag, "Short-circuit thermal minimum section",
             "S_min = Isc x sqrt(t) / k", None, "",
             note=f"Isc at start = {Isc_start:.2f} kA, t = {p['geo.t_fault']} s")
@@ -108,9 +125,13 @@ def choose_line(tag, name, L_km, P, Q, ltype, dU_up, Isc_start, p, log, i, n):
 
 
 # --------------------------------------------------------- transformers
-def choose_tr(tag, name, P, Q, p, log, i, n, count=1, S_min=0.0):
+def choose_tr(tag, name, P, Q, p, log, i, n, count=1, S_min=0.0, S_force=None):
     k, S_pk, P_pk, Q_pk = peak(P, Q)
-    if S_min > S_pk:
+    if S_force:
+        log.add(tag, f"{name}: design power (team method)", "S = P_peak / pf_design",
+                S_force, "kVA", note=f"curve peak {S_pk:.1f} kVA not used for sizing")
+        S_pk = S_force
+    elif S_min > S_pk:
         log.add(tag, f"{name}: sizing power from contracts", "S = sum(contracts) x ks + EV",
                 S_min, "kVA", note=f"measured share only {S_pk:.1f} kVA")
         S_pk = S_min
@@ -324,7 +345,27 @@ def harmonics(p, P_bus, Q_bus, R_up, X_up, tr_row, log, tag="ski"):
     Q_tot, br = 0.0, []
     rows, tv0, tv1, ti1, good = check([])
     it_rows = [[0, "-", round(ti1, 2), round(tv1, 2), "pass" if good else "fail"]]
-    if not good:
+    if not good and team_method(p):
+        log.head(tag, "Harmonics step 3 - team filter (team report Table 5, branches tuned on h)")
+        for r in p.table("filter_team"):
+            C, L = r["C_uF"] * 1e-6, r["L_mH"] * 1e-3
+            ht = 1 / (w1 * math.sqrt(L * C))
+            Qh = U ** 2 / (1 / (w1 * C) - w1 * L) / 1e3
+            R = ht * w1 * L / r["q"]
+            br.append(dict(h=int(r["h"]), ht=ht, Q=Qh, C=C, L=L, R=R, q=r["q"]))
+            log.add(tag, f"Team filter h{int(r['h'])}", "h_t = 1 / (omega sqrt(L C)),  Q = U^2 / (X_C - X_L),  "
+                    "R = h_t omega L / q", f"h_t {ht:.2f}, Q {Qh:.2f} kvar, R {R * 1e3:.2f} mohm", "",
+                    note=f"C {r['C_uF']} uF, L {r['L_mH']} mH, reactor q = {r['q']:g}")
+        rows, tv0, tv1, ti1, good = check(br)
+        Q_tot = sum(b["Q"] for b in br)
+        out["split"] = "team"
+        it_rows.append([round(Q_tot, 2), "team: " + "+".join(f"{b['Q']:.2f}" for b in br), round(ti1, 2),
+                        round(tv1, 2), "pass" if good else "fail"])
+        log.add(tag, "Team filter in our network model", "I_grid,h = I_h x Z_f / (Z_f + Z_net)",
+                "compliant" if good else "not compliant", "", status=ok(good),
+                note=f"Q = {Q_tot:.2f} kvar; the result depends on the reactor q (team: 130-190, "
+                     f"typical 20-100); our own design uses q = {qf:g}")
+    elif not good:
         log.head(tag, "Harmonics step 3 - parallel tuned filters (one per non-compliant harmonic)")
         log.add(tag, "Filters needed", "one series R-L-C branch per harmonic over the limit",
                 ", ".join(f"h{h}" for h in tuned), "")
@@ -372,7 +413,7 @@ def harmonics(p, P_bus, Q_bus, R_up, X_up, tr_row, log, tag="ski"):
                            "extra cost EUR", "result"], steps)
     out["filter_table"] = (["filter", "tuned h_t", "Q kvar", "C uF", "L mH", "R mohm", "q"],
                            [[f"h{b['h']}", round(b["ht"], 2), round(b["Q"], 1), round(b["C"] * 1e6, 1),
-                             round(b["L"] * 1e3, 4), round(b["R"] * 1e3, 3), qf] for b in br])
+                             round(b["L"] * 1e3, 4), round(b["R"] * 1e3, 3), b.get("q", qf)] for b in br])
     out["iter_table"] = (["Q_f kvar", "split: Q per branch", "THDi to grid %", "THDv %", "result"], it_rows)
     out.update(table=(["h", "Ih/I1 % drive", "Ih/I1 % to grid", "IEC limit %", "Vh % before",
                        "Vh % after", "EN50160 Vh %", "status"], rows),
@@ -429,15 +470,42 @@ def run_network(p, S, prof, log, export_kw=None, dg=None):
     net["isc"]["Q0"] = I0
     elem("source", "HV/MV transformer T0", "transformer", "63/20 kV", f"S_sc = {p['grid.Ssc']:.0f} MVA")
 
+    # ---------------- team method: design powers instead of the hourly peaks
+    tm = team_method(p)
+    net["method"] = "team" if tm else "app"
+    des0 = des1 = None
+    S_ski_des = None
+    if tm:
+        pfd = p["calc.pf_des"]
+        sn = math.sin(math.acos(pfd))
+        from . import lvstudy
+        subs_all = lvstudy.load()["subs"]
+        kva_vil = sum(s["kVA"] for s in subs_all if S["ev_village"] or s["type"] != "EV charging") \
+            if subs_all else prof.subscribed(p)[0]
+        S_vil_des = kva_vil * p["lvs.ks_team"]
+        S_ski_des = float(np.max(prof.ski_P)) / p["calc.pf_ski"]
+        S_eco_des = float(np.max(np.hypot(prof.eco_P, prof.eco_Q))) if eco_grid else 0.0
+        S0d = S_vil_des + S_ski_des + S_eco_des
+        des0 = (S0d * pfd, S0d * sn, p["calc.ohl_hot"])
+        des1 = (S_ski_des * pfd, S_ski_des * sn, 1.0)
+        log.head(T, "Calculation method: team (design powers, team report)")
+        log.add(T, "Village design power", "S = sum contracts x ks_team", S_vil_des, "kVA",
+                note=f"{kva_vil:.0f} kVA of contracts x {p['lvs.ks_team']} (team Table 7, no future margin)")
+        log.add(T, "Ski design power", "S = P_peak / pf_ski", S_ski_des, "kVA",
+                note=f"P_peak {float(np.max(prof.ski_P)):.1f} kW / {p['calc.pf_ski']}")
+        log.add(T, "Line flows", "P = S cos phi, Q = S sin phi", f"cos phi = {pfd}", "",
+                note=f"overhead R x {p['calc.ohl_hot']} (hot); losses still from the hourly curves")
+
     # ---------------- L0 (existing)
     P0 = prof.vil_P + prof.ski_P + (prof.eco_P if eco_grid else 0)
     Q0 = prof.vil_Q + prof.ski_Q + (prof.eco_Q if eco_grid else 0)
     cond = next((c for c in p.table("conductors") if c["name"] == p["geo.L0_cond"]),
                 p.table("conductors")[5])
-    L0 = eval_line(cond, p["geo.L0_len"], P0, Q0, U, 0.0, I0, p, i, n)
+    L0 = eval_line(cond, p["geo.L0_len"], P0, Q0, U, 0.0, I0, p, i, n, des0)
     T = "L0"
     log.head(T, f"L0 source -> village ({p['geo.L0_len']} km, existing {cond['name']})")
-    log.add(T, "Peak power carried", "max sqrt(P^2+Q^2) over 8760 h", L0["S_pk"], "kVA")
+    log.add(T, "Power carried", "design power (team method)" if tm else "max sqrt(P^2+Q^2) over 8760 h",
+            L0["S_pk"], "kVA")
     log.add(T, "Line impedance", "R = r L, X = x L", f"R {L0['R']:.3f} ohm, X {L0['X']:.3f} ohm")
     log.add(T, "Design current vs ampacity", "I = S/(sqrt3 U) x margin", L0["I_des"], "A",
             status=ok(L0["ok_I"]), note=f"Imax {cond['Imax_A']} A")
@@ -545,7 +613,7 @@ def run_network(p, S, prof, log, export_kw=None, dg=None):
     # ---------------- L1 village -> ski
     T = "L1"
     L1, tabL1 = choose_line(T, "L1 village -> ski", p["geo.L1_len"], prof.ski_P, prof.ski_Q,
-                            S["L1_type"], L0["dU"], I1, p, log, i, n)
+                            S["L1_type"], L0["dU"], I1, p, log, i, n, des1)
     net["tables"]["L1 conductor choice"] = tabL1
     net["L1"] = L1
     elem("L1", L1["name"], "overhead line" if L1["type"] == "OHL" else "underground cable",
@@ -561,7 +629,8 @@ def run_network(p, S, prof, log, export_kw=None, dg=None):
     log.head(T, "Ski resort MV/LV substation")
     log.add(T, "Subscribed power (excluding lifts, EV)", "15 x 3 + 2 x 12", sub_s, "kVA")
     opts = {}
-    o1 = dict(trs=[("T2 (all loads)", choose_tr(T, "Option 1 - T2 all loads", prof.ski_P, prof.ski_Q, p, log, i, n))])
+    o1 = dict(trs=[("T2 (all loads)", choose_tr(T, "Option 1 - T2 all loads", prof.ski_P, prof.ski_Q, p, log, i, n,
+                                                S_force=S_ski_des))])
     o2 = dict(trs=[("T2a (lifts)", choose_tr(T, "Option 2 - T2a lifts", prof.ski_lifts_P, prof.ski_lifts_Q, p, log, i, n)),
                    ("T2b (apartments, EV)", choose_tr(T, "Option 2 - T2b others", prof.ski_other_P,
                                                       prof.ski_other_Q, p, log, i, n,
@@ -630,6 +699,8 @@ def run_network(p, S, prof, log, export_kw=None, dg=None):
     k = lift_tr["k"]
     dUT2 = (prof.ski_P[k] * 1e3 * RT2 + prof.ski_Q[k] * 1e3 * XT2) / (Ulv * 1e3) ** 2 * 100 \
         if choice == "1" else (prof.ski_lifts_P[k] * 1e3 * RT2 + prof.ski_lifts_Q[k] * 1e3 * XT2) / (Ulv * 1e3) ** 2 * 100
+    if tm and choice == "1":
+        dUT2 = (des1[0] * 1e3 * RT2 + des1[1] * 1e3 * XT2) / (Ulv * 1e3) ** 2 * 100
     dU_s = L1["dU_cum"] + dUT2
     log.add(T, "Total drop source -> ski LV bus", "dU_L0 + dU_L1 + dU_T2", dU_s, "%",
             status=ok(dU_s <= p["geo.dU_tot_max"]))
@@ -891,6 +962,9 @@ def village_team(p, S, prof, log, R1, X1, dU_L0, I1, i, n, elem, cost):
     rows_tr = sorted(p.table("transformers"), key=lambda r: r["Sn_kVA"])
     a, b = p["lvf.ks_a"], p["lvf.ks_b"]
     kst, fut = p["lvs.ks_team"], p["lvs.future"] / 100
+    tm = team_method(p)
+    pfd = p["calc.pf_des"]
+    sn = math.sin(math.acos(pfd))
 
     def contracts(tid):
         return sum(s["kVA"] for s in by[tid] if S["ev_village"] or s["type"] != "EV charging")
@@ -904,7 +978,7 @@ def village_team(p, S, prof, log, R1, X1, dU_L0, I1, i, n, elem, cost):
         kva_i = contracts(tid)
         S_ks = kva_i * ks
         S_team = kva_i * kst * (1 + fut)
-        S_des = max(S_pk, S_ks, S_team)
+        S_des = S_team if tm else max(S_pk, S_ks, S_team)
         row = next((r for r in rows_tr if r["Sn_kVA"] == t["kVA"]), None) or \
             next((r for r in rows_tr if r["Sn_kVA"] >= S_des / (p["geo.tr_max_load"] / 100)), rows_tr[-1])
         RT, XT, _ = tr_RX(row, Ulv)
@@ -914,7 +988,7 @@ def village_team(p, S, prof, log, R1, X1, dU_L0, I1, i, n, elem, cost):
                         loss=tr_losses_kwh(row, np.hypot(P_t, Q_t)),
                         cab_max=max((s["cable_m"] for s in by[tid]), default=0.0),
                         cab_mean=(sum(s["cable_m"] for s in by[tid]) / N) if N else 0.0))
-    log.add(T, "Transformer design power",
+    log.add(T, "Transformer design power", "S_i = sum S_i x ks_team x (1 + margin)  (team method)" if tm else
             "S_i = max( max_t S_i(t) ,  sum S_i x (a + b / sqrt N_i) ,  sum S_i x ks_team x (1 + margin) )",
             None, note=f"a = {a}, b = {b}, ks_team = {kst}, margin = {fut * 100:.0f} % (team report App. A); "
                        "the curve gives the share of the village peak, the ks formulas the contracts")
@@ -974,7 +1048,8 @@ def village_team(p, S, prof, log, R1, X1, dU_L0, I1, i, n, elem, cost):
         dn = downstream(v)
         Pseg = sum(trmap[t]["P"] for t in dn)
         Qseg = sum(trmap[t]["Q"] for t in dn)
-        segs.append(dict(to=v, frm=parent[v], km=seg_km[v], P=Pseg, Q=Qseg, dn=dn))
+        Sd = sum(trmap[t]["kva"] for t in dn) * kst            # team: contracts x ks, no margin
+        segs.append(dict(to=v, frm=parent[v], km=seg_km[v], P=Pseg, Q=Qseg, dn=dn, Pd=Sd * pfd, Qd=Sd * sn))
     for sg in segs:
         sg["feeder"] = feeder_of.get(sg["to"]) or feeder_of.get(path_to(sg["to"], parent)[-2], "")
     L_mv = sum(s["km"] for s in segs)
@@ -1001,8 +1076,12 @@ def village_team(p, S, prof, log, R1, X1, dU_L0, I1, i, n, elem, cost):
             sg = next(s for s in segs if s["to"] == v)
             R, X = c["R_ohm_km"] * sg["km"], c["X_ohm_km"] * sg["km"]
             R_to[v], X_to[v] = R_to[sg["frm"]] + R, X_to[sg["frm"]] + X
-            dU[v] = dU[sg["frm"]] + (sg["P"][kv] * 1e3 * R + sg["Q"][kv] * 1e3 * X) / Uv ** 2 * 100
-            Ipk = float(np.max(np.hypot(sg["P"], sg["Q"]))) * 1e3 / (SQ3 * Uv) * p["geo.line_margin"]
+            if tm:
+                dU[v] = dU[sg["frm"]] + (sg["Pd"] * 1e3 * R + sg["Qd"] * 1e3 * X) / Uv ** 2 * 100
+                Ipk = math.hypot(sg["Pd"], sg["Qd"]) * 1e3 / (SQ3 * Uv)
+            else:
+                dU[v] = dU[sg["frm"]] + (sg["P"][kv] * 1e3 * R + sg["Q"][kv] * 1e3 * X) / Uv ** 2 * 100
+                Ipk = float(np.max(np.hypot(sg["P"], sg["Q"]))) * 1e3 / (SQ3 * Uv) * p["geo.line_margin"]
             I_max = max(I_max, Ipk)
             loss += float(np.sum((np.hypot(sg["P"], sg["Q"]) * 1e3) ** 2 / Uv ** 2 * R)) / 1000
         S_th = I1 * 1e3 * math.sqrt(p["geo.t_fault"]) / p["geo.k_cable"]
@@ -1045,7 +1124,10 @@ def village_team(p, S, prof, log, R1, X1, dU_L0, I1, i, n, elem, cost):
         x["Isc_lv"] = isc_kA(p["grid.c_max_lv"], Ulv, Rl, Xl)
         I2max = max(I2max, x["Isc_lv"])
         x["dU_mv"] = mv["dU"][x["id"]]
-        x["dU_T"] = (x["P"][kv] * 1e3 * x["RT"] + x["Q"][kv] * 1e3 * x["XT"]) / Ulv_v ** 2 * 100
+        if tm:
+            x["dU_T"] = x["S_des"] * 1e3 * (pfd * x["RT"] + sn * x["XT"]) / Ulv_v ** 2 * 100
+        else:
+            x["dU_T"] = (x["P"][kv] * 1e3 * x["RT"] + x["Q"][kv] * 1e3 * x["XT"]) / Ulv_v ** 2 * 100
         x["dU_bus"] = dU_L0 + x["dU_mv"] + x["dU_T"]
         # LV feeders
         I_tr = x["S_des"] * 1e3 / (SQ3 * Ulv_v)
@@ -1109,6 +1191,9 @@ def village_team(p, S, prof, log, R1, X1, dU_L0, I1, i, n, elem, cost):
         X = mv["c"]["X_ohm_km"] * sg["km"]
         I_pk = math.hypot(sg["P"][kv], sg["Q"][kv]) * 1e3 / (SQ3 * Uv)
         dseg = (sg["P"][kv] * 1e3 * R + sg["Q"][kv] * 1e3 * X) / Uv ** 2 * 100
+        if tm:
+            I_pk = math.hypot(sg["Pd"], sg["Qd"]) * 1e3 / (SQ3 * Uv)
+            dseg = (sg["Pd"] * 1e3 * R + sg["Qd"] * 1e3 * X) / Uv ** 2 * 100
         S_des_seg = sum(trmap[t]["S_des"] for t in sg["dn"])
         fd_rows.append([sg["feeder"] or "-", ("busbar" if sg["frm"] == "BUS" else sg["frm"]) + " -> " + sg["to"],
                         round(sg["km"], 3), round(I_pk, 1), round(S_des_seg * 1e3 / (SQ3 * Uv), 1),
@@ -1117,7 +1202,8 @@ def village_team(p, S, prof, log, R1, X1, dU_L0, I1, i, n, elem, cost):
         for fdn in feeders:
             ss = [sg for sg in segs if sg["feeder"] == fdn]
             head = max(ss, key=lambda x: len(x["dn"]))
-            Ih = float(np.max(np.hypot(head["P"], head["Q"]))) * 1e3 / (SQ3 * Uv)
+            Ih = (math.hypot(head["Pd"], head["Qd"]) if tm else float(np.max(np.hypot(head["P"], head["Q"])))) \
+                * 1e3 / (SQ3 * Uv)
             end = max((mv["dU"][sg["to"]] for sg in ss), default=0.0)
             elem("village", f"Feeder {fdn}", "MV cable",
                  f"{mv['c']['name']}, {sum(x['km'] for x in ss):.2f} km, {len(ss)} substations",
@@ -1153,7 +1239,8 @@ def village_team(p, S, prof, log, R1, X1, dU_L0, I1, i, n, elem, cost):
                   "chosen" if r is mv else ("ok" if r["feasible"] else "fail")] for r in res])
     seg_out = [dict(a=posd[s["frm"]], b=posd[s["to"]], frm=s["frm"], to=s["to"], km=s["km"], feeder=s["feeder"])
                for s in segs]
-    feeder_table = (["feeder", "segment", "L km", "I at village peak A", "I design A (sum S_des)",
+    feeder_table = (["feeder", "segment", "L km", "I design A (contracts x ks)" if tm else "I at village peak A",
+                     "I design A (sum S_des)",
                      "dU segment %", "dU from busbar %"], fd_rows)
     trv = dict(row=row0, count=n_t, need=worst["S_des"], S_pk=worst["S_des"], k=kv, loss=loss_tr,
                capex=p["cost.tr_eur_mva"] * row0["Sn_kVA"] / 1000 * n_t, loading=worst["load"])

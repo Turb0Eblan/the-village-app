@@ -67,6 +67,14 @@ SECTIONS = [
           TEAM_REP + " s.2.3: Nexans H1-XDV-AS 3x95+50, bought in bulk"),
         P("n_feed", "Outgoing LV feeders per transformer", 4, "-", ASSUMED + " (compact 160 kVA substation, 4 outputs)"),
     ]),
+    ("calc", "Calculation method", [
+        P("method", "Calculation method: app (hourly load curves, our sizing) or team (design powers and filter "
+          "of the team report)", "app", "", "app = this study; team = " + TEAM_REP),
+        P("pf_des", "Team method: power factor of the design powers", 0.95, "-", TEAM_REP + " Table 7, App. B"),
+        P("pf_ski", "Team method: ski design power S = P_peak / pf", 0.90, "-",
+          TEAM_REP + " s.2.2 (139.78 kW -> 155.2 kVA)"),
+        P("ohl_hot", "Team method: overhead line resistance factor, hot (80 C)", 1.24, "-", TEAM_REP + " App. B"),
+    ]),
     ("lvf", "LV feeder example (village, cluster 2 road)", [
         P("n_house", "Houses on the feeder", 24, "-", "lecture: show one road, one feeder"),
         P("kva", "Contract per house", 9.0, "kVA", SUBJ + " (cluster 2)"),
@@ -462,6 +470,13 @@ TABLES = {
             ["F4", "T16", "T21", 0.360],
             ["F4", "T21", "T22", 0.639],
         ],
+    },
+    "filter_team": {
+        "title": "Team harmonic filter (branches tuned on h, used by the team method)",
+        "source": TEAM_REP + " Table 5, drawing VIL-E-SLD-000 rev 01",
+        "columns": ["h", "C_uF", "L_mH", "q"],
+        "rows": [[5, 90.39, 4.484, 190.0], [7, 34.77, 5.948, 130.0], [11, 17.38, 4.817, 130.0],
+                 [13, 8.11, 7.391, 130.0]],
     },
     "flows": {
         "title": "Monthly average flows",

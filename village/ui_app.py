@@ -56,6 +56,11 @@ class App:
         cb = ttk.Combobox(top, textvariable=self.year_var, values=list(YEARS), width=8, state="readonly")
         cb.pack(side="left", padx=4)
         cb.bind("<<ComboboxSelected>>", lambda e: self.change_year())
+        ttk.Label(top, text="Method:").pack(side="left", padx=(8, 0))
+        self.method_var = tk.StringVar(value=self._method_label())
+        mcb = ttk.Combobox(top, textvariable=self.method_var, values=list(self.METHODS), width=18, state="readonly")
+        mcb.pack(side="left", padx=4)
+        mcb.bind("<<ComboboxSelected>>", lambda e: self.change_method())
         self.year_note = ttk.Label(top, text="", foreground=GREY)
         self.year_note.pack(side="left", padx=8)
 
@@ -106,6 +111,19 @@ class App:
         pre = year_setup(self.setup["year"])
         return any(self.setup.get(k) != pre.get(k) for k, _l, _t in SETUP_FIELDS)
 
+    # calculation method: ours (hourly curves) or the team report's (design powers, team filter)
+    METHODS = {"App calculation": "app", "Team calculation": "team"}
+
+    def _method_label(self):
+        m = str(self.params["calc.method"]).strip().lower()
+        return "Team calculation" if m.startswith("team") else "App calculation"
+
+    def change_method(self):
+        self.params.set("calc.method", self.METHODS[self.method_var.get()])
+        self.pages["Parameters"].refresh()
+        if self.settings["auto_calc"]:
+            self.calculate()
+
     def change_year(self):
         self.setup = year_setup(self.year_var.get())
         self.update_year_note()
@@ -126,7 +144,8 @@ class App:
         else:
             jobs.append(dict(self.setup))
         params = self.params.snapshot()
-        changed = bool(params.diff_from_default())
+        self.method_var.set(self._method_label())
+        changed = any(k != "calc.method" for k, _d, _v in params.diff_from_default())
 
         def work():
             try:
@@ -148,7 +167,9 @@ class App:
                 if kind == "msg":
                     self.status.configure(text=val)
                 elif kind == "run":
-                    val["label"] = f"#{len(self.runs) + 1}  {val['setup']['year']}" + ("*" if val["modified"] else "")
+                    team = val.get("net", {}).get("method") == "team"
+                    val["label"] = f"#{len(self.runs) + 1}  {val['setup']['year']}" + (" team" if team else "") \
+                        + ("*" if val["modified"] else "")
                     self.runs.append(val)
                     if val["setup"]["year"] == self.setup["year"]:
                         self.current = val
@@ -268,7 +289,7 @@ class MapPage:
         self.app.settings["map_view"] = v
         new = (self.sld if v == "Single line diagram" else
                self.scheme if v == "Schematic" or not self.geo else self.geo)
-        self.hint.configure(text="Team drawing VIL-E-SLD-20-20 (2010 and 2020 network)." if new is self.sld else
+        self.hint.configure(text="Team drawing VIL-E-SLD-000 rev 01 (2010 and 2020 network)." if new is self.sld else
                             "Click a block or a line: the map zooms in and shows the equipment.")
         if self.view is not new:
             if self.view:

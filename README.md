@@ -3,6 +3,22 @@
 Start: double-click `Start The Village.command` (first start installs numpy + matplotlib
 into `~/.venvs/village-dg`), or run `python main.py` in an environment with numpy and matplotlib.
 
+## Calculation method (top bar)
+**Method** switches between two ways of sizing the same network:
+- **App calculation** (default):
+  - lines and transformers are sized on the hourly load curves (peak with a 1.25 margin), and a substation also takes the largest of curve peak, ks(N) and the team rule;
+  - the harmonic filter is sized by the app: q = 30, tuned at 0.96 h, smallest total Q that passes every limit.
+- **Team calculation** follows the team report:
+  - design powers: village transformers at contracts x 0.45 x 1.1, line currents at contracts x 0.45 and cos phi 0.95, ski resort at P_peak / 0.9;
+  - L0 resistance is taken hot (x 1.24);
+  - the team filter of Table 5 (branches tuned on h, reactor q 130-190) is checked in the app's network model.
+
+  This reproduces the team tables: L0 64.3 A / 1.59 %, F1-F4 12.5 / 15.5 / 19.1 / 12.7 A, ski line 4.48 A, Q4 5.74 kA, TR-SKI 160 kVA in 2010.
+  It also shows that the team filter keeps every harmonic under its limit but gives THDi 13.1 %, just over 13 %.
+
+Losses and the economics use the hourly curves in both methods. Runs made with the team method are labelled "team" on the Compare page.
+The parameters are in Parameters -> Calculation method and the table `filter_team`.
+
 ## Screens
 - **Map**: real map of Autrans (Google map / terrain / satellite, OpenStreetMap, OpenTopoMap) or a
   schematic view. Overview shows source, village, ski resort, eco-district and the MV lines.
@@ -21,7 +37,7 @@ into `~/.venvs/village-dg`), or run `python main.py` in an environment with nump
   H1 XDV-AS 3x95+50 (team bulk choice) on 4 feeders (Silec k_V drop to
   the load centre = mean cable length, Ik1 at the farthest subscriber, breaker sensitivity) and the
   feeder breaker. Tabs *Village transformers (team study)*, *Village MV feeders* and *Village MV cable choice*.
-  The view list also has **Single line diagram**: the team CAD drawing VIL-E-SLD-20-20
+  The view list also has **Single line diagram**: the team CAD drawing VIL-E-SLD-000 rev 01
   (`data/single_line_diagram.pdf`) with zoom (pinch, wheel, Cmd + scroll, +/-), two-finger scroll or drag
   to move, Fit and Open PDF. Pinch also zooms the real map (needs pyobjc on macOS, installed by the launcher).
   Replace the PDF to update it; the PNG next to it is re-rendered if PyMuPDF is installed,
@@ -83,3 +99,15 @@ The voltage drop uses the real distance of each house along the street. When the
 - `village/` - the application code
 - `data/` - files the app reads (load curves, `lv_coordinates.txt` = team LV layout, map tiles cache)
 - `sources/` - team HOMER results and study notes used as references (see `sources/README.md`)
+
+## Authors
+Distributed Generation project, Ense3, group A:
+- Artur Nam ([@Turb0Eblan](https://github.com/Turb0Eblan)), the Village App
+- Thinh Tran ([@tltthinh](https://github.com/tltthinh))
+- Minh Tuan
+- Bao Duy
+- Hùng Trần
+- Nguyen Anh Huy
+
+The team's studies (LV layout, MV feeders, protection, motors and filter, HOMER runs, single-line diagram VIL-E-SLD-000)
+are in `sources/` and are used by the app with the team's agreement.

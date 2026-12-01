@@ -673,7 +673,7 @@ SLD_PNG = SLD_PDF[:-4] + ".png"
 
 
 class SldView:
-    """Team single-line diagram (CAD drawing VIL-E-SLD-20-20) as a zoomable image.
+    """Team single-line diagram (CAD drawing VIL-E-SLD-000) as a zoomable image.
     The PDF is the source; the PNG next to it is a 300 dpi rendering. If the PDF is
     newer and PyMuPDF is installed, the PNG is rendered again automatically."""
 
