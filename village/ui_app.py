@@ -53,7 +53,7 @@ class App:
         ttk.Separator(top, orient="vertical").pack(side="left", fill="y", padx=10)
         ttk.Label(top, text="Year:").pack(side="left")
         self.year_var = tk.StringVar(value=self.setup["year"])
-        cb = ttk.Combobox(top, textvariable=self.year_var, values=list(YEARS), width=8, state="readonly")
+        cb = ttk.Combobox(top, textvariable=self.year_var, values=list(YEARS), width=10, state="readonly")
         cb.pack(side="left", padx=4)
         cb.bind("<<ComboboxSelected>>", lambda e: self.change_year())
         ttk.Label(top, text="Method:").pack(side="left", padx=(8, 0))
@@ -587,8 +587,9 @@ class SetupPage:
                           "press Calculate to see the effect.", foreground=GREY).pack(anchor="w", pady=(0, 10))
         yb = ttk.Frame(f)
         yb.pack(anchor="w", pady=(0, 10))
-        for y in YEARS:
-            ttk.Button(yb, text=YEARS[y]["title"], command=lambda y=y: self.preset(y)).pack(side="left", padx=(0, 4))
+        for j, y in enumerate(YEARS):
+            ttk.Button(yb, text=YEARS[y]["title"], command=lambda y=y: self.preset(y)).grid(
+                row=j // 4, column=j % 4, sticky="ew", padx=(0, 4), pady=(0, 4))
         self.grid = ttk.Frame(f)
         self.grid.pack(anchor="w")
         self.vars = {}
@@ -733,14 +734,15 @@ class ComparePage:
         self.plot.draw()
 
     def homer(self):
-        def latest(year):
-            for r in reversed(self.app.runs):
-                if r["setup"]["year"] == year:
-                    return r
+        def latest(keys):
+            for k in keys:                       # preferred case first (e.g. 2025-iso), then the base year
+                for r in reversed(self.app.runs):
+                    if r["setup"]["year"] == k:
+                        return r
             return None
         rows = []
         for ref in HOMER_REF:
-            r = latest(ref["year"])
+            r = latest(ref.get("runs", [ref["year"]]))
             app_v = "-"
             if r:
                 if "isolated" in ref["case"] and r.get("eco") and "iso" in r["eco"]:

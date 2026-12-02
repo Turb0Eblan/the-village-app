@@ -56,6 +56,10 @@ The parameters are in Parameters -> Calculation method and the table `filter_tea
   (isolated and connected by L2 compared) with partial RES in the village (default) → 2030 Full RES: village,
   ski and eco-district on one off-grid renewable microgrid (compared with the team's HOMER FullRES).
   L1 to the ski resort is underground (team choice).
+  2025 has four cases: **2025** (a, partial RES, eco-district isolated vs connected, the cheaper wins),
+  **2025-iso** (b, eco-district as an isolated microgrid, team HOMER ECO3 base case),
+  **2025-grid** (c, eco-district connected by L2 and selling its surplus, team HOMER ECO3+grid) and
+  **2025-nz** (d, net-zero village: export >= import over the year, like the team HOMER PartialRES run).
 - **Parameters**: every input and catalogue (transformers, conductors, ATV66, tariffs, flows…),
   with its source. Double-click to edit, then press **Calculate**.
 - **Setup**: what exists in the chosen year (lift VFD, chargers, RES, eco-district mode…).

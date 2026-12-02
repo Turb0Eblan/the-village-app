@@ -159,14 +159,18 @@ class SystemScheme(tk.Canvas):
             plants.append(("G", f"biogas {c['bio']:.0f} kW", C_BIO))
         if c.get("bat"):
             plants.append(("B", f"bat {c['bat'] / 1000:.0f} MWh" if c["bat"] >= 10000 else f"bat {c['bat']:.0f} kWh", C_BAT))
-        for j, (sym, lab, colr) in enumerate(plants[:3]):
-            xp = X(0.37 + 0.065 * j)
+        plants = plants[:4]
+        # plants sit between the village transformer and L2 (x = 0.505), spaced to fit
+        step = min(0.05, 0.10 / max(len(plants) - 1, 1))
+        for j, (sym, lab, colr) in enumerate(plants):
+            xp = X(0.35 + step * j)
+            dy = 26 if j % 2 else 0         # stagger labels: no overlap on a narrow scheme
             self.create_line(xp, y_mv, xp, y_lv - 34, fill=INK, width=1.4, tags="village")
             self._tr(xp, y_lv - 24, "village")
             self.create_line(xp, y_lv - 14, xp, y_lv - 6, fill=INK, width=1.4, tags="village")
             self.create_oval(xp - 9, y_lv - 6, xp + 9, y_lv + 12, outline=INK, width=1.4, fill=colr, tags="village")
             self._txt(xp, y_lv - 2, sym if sym != "PV" else "PV", "village", ("Helvetica", 7, "bold"), INK)
-            self._txt(xp, y_lv + 15, lab.replace(" ", "\n", 1), "village")
+            self._txt(xp, y_lv + 15 + dy, lab.replace(" ", "\n", 1), "village")
         if not plants:
             self._txt(X(0.41), y_lv - 10, "no local\ngeneration", "village", self.F_XS, MUTED)
 
@@ -214,7 +218,7 @@ class SystemScheme(tk.Canvas):
             b = e[v]["best"]
             lab = "in Full RES" if e.get("merged") else b["label"].replace(" + ", ", ")
             if v == "grid" and "L2" in net:
-                xl = X(0.50)
+                xl = X(0.505)
                 self._line((xl, y_mv, xl, y_eco, X(0.56), y_eco), "L2", run,
                            f"L2 {p['geo.L2_len']:g} km", (xl - 4, y_eco - 4), "se")
                 self._bus(X(0.56), X(0.70), y_eco)
@@ -321,7 +325,7 @@ class DashboardPage:
                 sp.set_color(LINE)
             ax.grid(True, axis="y", color=LINE, linewidth=0.6)
             ax.set_axisbelow(True)
-        fig.tight_layout(pad=1.2, h_pad=1.6, w_pad=1.6)
+        fig.tight_layout(pad=1.2, h_pad=2.8, w_pad=1.6)
         self.plot.canvas.draw_idle()
 
     # ------------------------------------------------------------------ tiles
@@ -398,7 +402,7 @@ class DashboardPage:
         ax.set_xticks(x, MONTHS)
         ax.set_ylabel("MWh", color=INK2, fontsize=8)
         ax.set_title("Monthly supply of the load", fontsize=10, color=INK, loc="left")
-        ax.legend(fontsize=7, ncol=3, frameon=False, loc="upper center", bbox_to_anchor=(0.5, -0.1))
+        ax.legend(fontsize=7, ncol=5, frameon=False, loc="upper center", bbox_to_anchor=(0.5, -0.1))
 
     def ch_days(self, ax, r):
         load, parts, pv, hyd = self._parts(r)
@@ -413,7 +417,7 @@ class DashboardPage:
         ax.set_xticks([0, 6, 12, 18, 23])
         ax.set_ylabel("kW", color=INK2, fontsize=8)
         ax.set_title("Average day: load vs local generation", fontsize=10, color=INK, loc="left")
-        ax.legend(fontsize=7, ncol=2, frameon=False, loc="upper center", bbox_to_anchor=(0.5, -0.1))
+        ax.legend(fontsize=7, ncol=4, frameon=False, loc="upper center", bbox_to_anchor=(0.5, -0.1))
 
     def ch_npc(self, ax, r):
         comps = r["ev"]["best"]["comps"]
@@ -464,7 +468,8 @@ class DashboardPage:
         b = (max if d > 0 else min)(vals) if len(set(vals)) > 1 else None
         cur = self.run()
         cols = [C_MAIN if (b is None or v == b) else C_DIM for v in vals]
-        labels = [x["label"].replace("  ", "\n", 1) for x in runs]
+        labels = [x["label"].replace("  ", "\n", 1).replace(y, y[2:]) if "-" in (y := x["setup"]["year"])
+                  else x["label"].replace("  ", "\n", 1) for x in runs]          # 2025-grid -> 25-grid
         bars = ax.bar(range(len(vals)), vals, color=cols, width=0.62)
         for i, (x, v) in enumerate(zip(runs, vals)):
             ax.text(i, v, ("★ " if v == b else "") + (f"{v:.2f}" if scale > 1 else f"{v:.1f}"),

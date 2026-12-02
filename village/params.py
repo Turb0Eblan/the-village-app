@@ -525,12 +525,29 @@ YEARS = {
                  vil_res=False, vil_hydro=False, vil_bio=False, eco=False, eco_mode="compare",
                  ski_tr="auto", L1_type="UG", L2_type="auto", net_zero=False, off_grid=False, min_ren=0,
                  note="EV chargers in the village (T06) and at the ski resort; everything still on the grid."),
-    "2025": dict(title="2025 - Eco-district, partial RES", lift2_vfd=True, ev_village=True, ev_ski=True,
+    "2025": dict(title="2025 - Partial RES", lift2_vfd=True, ev_village=True, ev_ski=True,
                  vil_res=True, vil_hydro=True, vil_bio=True, eco=True, eco_mode="compare",
                  ski_tr="auto", L1_type="UG", L2_type="auto", net_zero=False, off_grid=False, min_ren=20,
-                 note="The eco-district is studied isolated and connected by L2 (the cheaper wins); the "
+                 note="Case 2025 a: the eco-district is studied isolated and connected by L2 (the cheaper wins); the "
                       "village adds PV, river hydro, battery and biogas on the grid (at least 20 % renewable; "
                       "team HOMER ECO2, ECO3+grid and PartialRES)."),
+    "2025-iso": dict(title="2025 - Eco isolated", lift2_vfd=True, ev_village=True, ev_ski=True,
+                     vil_res=True, vil_hydro=True, vil_bio=True, eco=True, eco_mode="isolated",
+                     ski_tr="auto", L1_type="UG", L2_type="auto", net_zero=False, off_grid=False, min_ren=20,
+                     note="Case 2025 b: the eco-district is an isolated 100 % renewable microgrid (PV, stream "
+                          "hydro, battery, no L2); village partial RES as in 2025 (team HOMER ECO3, base case: "
+                          "PV 121 kW + 1 MWh Li-ion + hydro 21 kW)."),
+    "2025-grid": dict(title="2025 - Eco on the grid", lift2_vfd=True, ev_village=True, ev_ski=True,
+                      vil_res=True, vil_hydro=True, vil_bio=True, eco=True, eco_mode="grid",
+                      ski_tr="auto", L1_type="UG", L2_type="auto", net_zero=False, off_grid=False, min_ren=20,
+                      note="Case 2025 c: the eco-district is connected by L2 (8 km) and sells its surplus to "
+                           "the grid; village partial RES as in 2025 (team HOMER ECO3+grid: PV 315 kW + hydro "
+                           "21 kW + grid)."),
+    "2025-nz": dict(title="2025 - Net-zero village", lift2_vfd=True, ev_village=True, ev_ski=True,
+                    vil_res=True, vil_hydro=True, vil_bio=True, eco=True, eco_mode="compare",
+                    ski_tr="auto", L1_type="UG", L2_type="auto", net_zero=True, off_grid=False, min_ren=0,
+                    note="Case 2025 d: village + ski on the grid export at least as much as they import over "
+                         "the year (team HOMER PartialRES: sells 3 391 MWh/yr, buys 3 386 MWh/yr)."),
     "2030": dict(title="2030 - Full RES", lift2_vfd=True, ev_village=True, ev_ski=True,
                  vil_res=True, vil_hydro=True, vil_bio=True, eco=True, eco_mode="grid",
                  ski_tr="auto", L1_type="UG", L2_type="auto", net_zero=False, off_grid=True, min_ren=0,
@@ -541,12 +558,12 @@ DEFAULT_YEAR = "2025"
 
 # ------------------------------------------- team HOMER results (for compare)
 HOMER_REF = [
-    {"case": "Eco-district isolated (HOMER, team)", "year": "2025",
+    {"case": "Eco-district isolated (HOMER, team)", "year": "2025", "runs": ["2025-iso", "2025"],
      "arch": "PV 121 kW, 1 MWh Li-ion, hydro 21.1 kW, conv. 63 kW",
      "NPC": 1263334, "LCOE": 0.513, "REN": 100.0,
      "src": "sources/eco_district/ECO3_grid_turpe/optimizedcase_detailed_results_001_00005.csv (ECO3+grid.homer, base case); "
             "earlier ECO2_results.csv: NPC 1 264 797; ECO_results.csv: NPC 2.46 MEUR, LCOE 1.00"},
-    {"case": "Eco-district + grid (HOMER, team)", "year": "2025",
+    {"case": "Eco-district + grid (HOMER, team)", "year": "2025", "runs": ["2025-grid", "2025"],
      "arch": "PV 315 kW, hydro 21.1 kW, conv. 282 kW, grid by L2 (8 km x 100 250 EUR/km = 802 000 EUR)",
      "NPC": 967181, "LCOE": 0.0893, "REN": 95.1,
      "text": "TURPE scheduled purchase 0.087-0.098 EUR/kWh, sale 0.06 EUR/kWh; sells 647 MWh/yr, buys 41 MWh/yr; "
