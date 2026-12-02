@@ -9,12 +9,16 @@ into `~/.venvs/village-dg`), or run `python main.py` in an environment with nump
   - lines and transformers are sized on the hourly load curves (peak with a 1.25 margin), and a substation also takes the largest of curve peak, ks(N) and the team rule;
   - the harmonic filter is sized by the app: q = 30, tuned at 0.96 h, smallest total Q that passes every limit.
 - **Team calculation** follows the team report:
-  - design powers: village transformers at contracts x 0.45 x 1.1, line currents at contracts x 0.45 and cos phi 0.95, ski resort at P_peak / 0.9;
+  - design powers: village transformers at contracts x 0.45 x 1.1, line currents at contracts x 0.45 and cos phi 0.95, ski resort at P_peak / 0.95 (team answer of 2 Dec; the draft used 0.9 -> 155.2 kVA);
   - L0 resistance is taken hot (x 1.24);
   - the team filter of Table 5 (branches tuned on h, reactor q 130-190) is checked in the app's network model.
 
-  This reproduces the team tables: L0 64.3 A / 1.59 %, F1-F4 12.5 / 15.5 / 19.1 / 12.7 A, ski line 4.48 A, Q4 5.74 kA, TR-SKI 160 kVA in 2010.
-  It also shows that the team filter keeps every harmonic under its limit but gives THDi 13.1 %, just over 13 %.
+  This reproduces the team tables: L0 64.0 A / 1.59 %, F1-F4 12.5 / 15.5 / 19.1 / 12.7 A, ski line 4.25 A (4.48 A with the draft's 0.9), Q4 5.74 kA, TR-SKI 160 kVA in 2010.
+  The team filter passes every current limit and the THDi (13.1 % against 13.89 %), but the power factor after it is 0.94-0.945, below the 0.95 target (1 problem from 2015 on).
+
+Both methods use the IEC 61000-3-12 limits interpolated linearly between R_sce rows, as the standard permits
+(Parameters -> Ski resort -> harm_interp). At the ski bus R_sce = 42.8 gives I5 11.68 %, I7 7.73 %, I11 3.66 %, I13 2.30 %,
+THD 13.89 %, and the app's filter is 90 kvar (105 kvar with the R_sce >= 33 row).
 
 Losses and the economics use the hourly curves in both methods. Runs made with the team method are labelled "team" on the Compare page.
 The parameters are in Parameters -> Calculation method and the table `filter_team`.

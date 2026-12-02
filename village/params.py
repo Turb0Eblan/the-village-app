@@ -71,8 +71,8 @@ SECTIONS = [
         P("method", "Calculation method: app (hourly load curves, our sizing) or team (design powers and filter "
           "of the team report)", "app", "", "app = this study; team = " + TEAM_REP),
         P("pf_des", "Team method: power factor of the design powers", 0.95, "-", TEAM_REP + " Table 7, App. B"),
-        P("pf_ski", "Team method: ski design power S = P_peak / pf", 0.90, "-",
-          TEAM_REP + " s.2.2 (139.78 kW -> 155.2 kVA)"),
+        P("pf_ski", "Team method: ski design power S = P_peak / pf", 0.95, "-",
+          "team answer 2 Dec (cos phi 0.95 everywhere); " + TEAM_REP + " s.2.2 used 0.9 (139.78 kW -> 155.2 kVA)"),
         P("ohl_hot", "Team method: overhead line resistance factor, hot (80 C)", 1.24, "-", TEAM_REP + " App. B"),
     ]),
     ("lvf", "LV feeder example (village, cluster 2 road)", [
@@ -120,6 +120,9 @@ SECTIONS = [
         P("lab_U", "ATV66 harmonic table: test voltage", 400.0, "V", "Harmonics_ATV66.pdf, lecture DG7"),
         P("lab_Isc", "ATV66 harmonic table: test short-circuit current", 22.0, "kA", "Harmonics_ATV66.pdf, lecture DG7"),
         P("harm_tr_max", "Step 2: max transformer oversizing for harmonics", 2.0, "x Sn", "lecture DG7 ('a bit')"),
+        P("harm_interp", "IEC 61000-3-12 limits: linear interpolation between R_sce rows (1 = yes, 0 = row below)",
+          1, "-", "IEC 61000-3-12 table 4 note ('linear interpolation between successive R_sce values is "
+          "permitted'); team (Minh Tuan, 2 Dec): R_sce 42.8 -> THD 13.89 %"),
     ]),
     ("eco", "Eco-district loads", [
         P("n6", "Contracts 6 kVA", 5, "-", SUBJ),
@@ -539,14 +542,18 @@ DEFAULT_YEAR = "2025"
 # ------------------------------------------- team HOMER results (for compare)
 HOMER_REF = [
     {"case": "Eco-district isolated (HOMER, team)", "year": "2025",
-     "arch": "PV 121 kW, 1 MWh Li-ion, hydro 21.1 kW, conv. 92 kW",
-     "NPC": 1264797, "LCOE": 0.513, "REN": 100.0,
-     "src": "sources/eco_district/ECO2_results.csv (PV 1000 EUR/kW); "
-            "earlier ECO_results.csv: NPC 2.46 MEUR, LCOE 1.00"},
+     "arch": "PV 121 kW, 1 MWh Li-ion, hydro 21.1 kW, conv. 63 kW",
+     "NPC": 1263334, "LCOE": 0.513, "REN": 100.0,
+     "src": "sources/eco_district/ECO3_grid_turpe/optimizedcase_detailed_results_001_00005.csv (ECO3+grid.homer, base case); "
+            "earlier ECO2_results.csv: NPC 1 264 797; ECO_results.csv: NPC 2.46 MEUR, LCOE 1.00"},
     {"case": "Eco-district + grid (HOMER, team)", "year": "2025",
-     "arch": "Hydro 21.1 kW + grid", "NPC": 145039, "LCOE": 0.0473, "REN": 73.0,
-     "src": "sources/eco_district/report_eco3.docx (ECO3+grid row 4); "
-            "earlier ECO+grid: NPC 227 850"},
+     "arch": "PV 315 kW, hydro 21.1 kW, conv. 282 kW, grid by L2 (8 km x 100 250 EUR/km = 802 000 EUR)",
+     "NPC": 967181, "LCOE": 0.0893, "REN": 95.1,
+     "text": "TURPE scheduled purchase 0.087-0.098 EUR/kWh, sale 0.06 EUR/kWh; sells 647 MWh/yr, buys 41 MWh/yr; "
+             "IRR 7.4 %, simple payback 10.1 yr against the isolated system; hydro + grid only: NPC 1 013 131, "
+             "LCOE 0.331",
+     "src": "sources/eco_district/ECO3_grid_turpe/ECO.csv, optimizedcase_detailed_results_001_00001.csv (ECO3+grid.homer, 1 Dec 2026); "
+            "earlier report_eco3.docx: hydro + grid NPC 145 039 without the line cost"},
     {"case": "Break-even grid extension (team)", "year": "2025",
      "arch": "D = (NPC_iso x CRF - P_grid x E) / (C_cap x CRF + C_om)", "NPC": None,
      "LCOE": None, "REN": None, "dist_km": 10.6,

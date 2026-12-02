@@ -180,11 +180,24 @@ def harmonics(p, P_bus, Q_bus, R_up, X_up, tr_row, log, tag="ski"):
     Sapp = SQ3 * U * I_line / 1e3
     lim_rows = sorted(p.table("harm_limits"), key=lambda r: r["Rsce_min"])
 
+    try:
+        interp = bool(p["ski.harm_interp"])
+    except KeyError:
+        interp = False
+
     def limits(Rsce):
+        """IEC 61000-3-12 table 4: the row below R_sce, or (interp) linear
+        interpolation between successive rows, as the standard permits."""
         lim = lim_rows[0]
-        for r in lim_rows:
+        for i, r in enumerate(lim_rows):
             if Rsce >= r["Rsce_min"]:
                 lim = r
+                if interp and i + 1 < len(lim_rows) and Rsce > r["Rsce_min"]:
+                    n = lim_rows[i + 1]
+                    t = (Rsce - r["Rsce_min"]) / (n["Rsce_min"] - r["Rsce_min"])
+                    lim = {k: (round(r[k] + t * (n[k] - r[k]), 2) if k != "Rsce_min" else r[k])
+                           for k in r}
+                    lim["interp"] = (r["Rsce_min"], n["Rsce_min"])
         return lim
 
     def net_of(row):
@@ -243,7 +256,9 @@ def harmonics(p, P_bus, Q_bus, R_up, X_up, tr_row, log, tag="ski"):
     a = assess(R0, X0)
     log.add(tag, "Short-circuit power at the coupling point", "S_sc = U^2 / |Z_net|", a["Ssc"] * 1e3, "kVA")
     log.add(tag, "Short-circuit ratio", "R_sce = S_sc / S_app", a["Rsce"], "",
-            note=f"IEC 61000-3-12 limits row R_sce >= {a['lim']['Rsce_min']}")
+            note=(f"IEC 61000-3-12 limits interpolated between R_sce {a['lim']['interp'][0]} and "
+                  f"{a['lim']['interp'][1]}" if "interp" in a["lim"] else
+                  f"IEC 61000-3-12 limits row R_sce >= {a['lim']['Rsce_min']}"))
     for h in HS:
         log.add(tag, f"h{h}: current / voltage harmonic",
                 f"I{h}/I1 = {spec[h]} % (limit {a['lim'][f'I{h}']} %), V_h = h X_net I_h / V",
